@@ -2,10 +2,82 @@
   "id": "chores",
   "name": "Chores",
   "description": "Who does what today. Chores belong to someone, take turns, or are anyone's. Tap one when it's done.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "contract": 1,
   "views": [
     { "id": "today", "sizes": ["6x6", "6x4", "6x8", "4x4", "4x6", "3x3", "2x2", "8x6", "12x4", "12x8"] },
     { "id": "page", "sizes": ["full"] }
+  ],
+  "actions": [
+    {
+      "id": "due", "title": "See what's to do", "kind": "look",
+      "description": "What's to do on a day or a few days, whose turn it is, and what's done. Without days it's what the wall shows today, with anything that's late. A chore with until can be done on any day from due to then. For days before today it also gives was_done: who did what.",
+      "input": {
+        "properties": {
+          "from": { "type": "string", "format": "date", "description": "The first day, like 2027-01-12. Today when left out. At most 35 days ago" },
+          "to": { "type": "string", "format": "date", "description": "The last day, like 2027-01-15. The same as from when left out. At most 14 days ahead" }
+        }
+      }
+    },
+    {
+      "id": "list", "title": "See all chores", "kind": "look",
+      "description": "Every chore there is: its id, how often it comes round, who does it, and when it's next. With several people they take turns, and the first one named has the next turn. Use it to find a chore to change or remove."
+    },
+    {
+      "id": "tick", "title": "Mark chores done", "kind": "change",
+      "description": "Marks chores as done, or as not done after all. If one of them can't be, nothing changes. The next turn stays whose it was, whoever did it.",
+      "input": {
+        "properties": {
+          "chores": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 30, "description": "Ids of chores, from chores_due or chores_list" },
+          "done": { "type": "boolean", "description": "true for done, false for not done" },
+          "who": { "type": "string", "format": "person", "description": "Who did it. When left out, it's the person you're helping" },
+          "due": { "type": "string", "format": "date", "description": "Only for another time than the one that's waiting now: the day it was or will be due, like 2027-01-12" }
+        },
+        "required": ["chores", "done"]
+      }
+    },
+    {
+      "id": "add", "title": "Add a chore", "kind": "change",
+      "description": "Adds a chore, which comes round by itself from then on. One that's exactly the same isn't added twice. Gives it back with who's next and when, so check that it's what was meant.",
+      "input": {
+        "properties": {
+          "title": { "type": "string", "maxLength": 80, "description": "What to do, in a few words, like \"Take out the bins\"" },
+          "repeat": { "type": "string", "enum": ["days", "weekdays", "week", "month", "once"], "description": "days: every day, or every few days. weekdays: on certain days of the week. week: once a week, on any day. month: on a day of the month. once: just once, on start" },
+          "every": { "type": "integer", "minimum": 1, "maximum": 60, "description": "For days: every how many days, up to 60. For weekdays and week: every how many weeks, up to 12. 1 when left out" },
+          "weekdays": { "type": "array", "items": { "type": "string", "enum": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] }, "minItems": 1, "maxItems": 7, "description": "Which days, when repeat is weekdays" },
+          "day_of_month": { "type": "integer", "minimum": 1, "maximum": 31, "description": "Which day, when repeat is month. In a shorter month it's the last day" },
+          "people": { "type": "array", "items": { "type": "string", "format": "person" }, "description": "Whose job it is. Several take turns in this order. Leave it out when it's anyone's" },
+          "start": { "type": "string", "format": "date", "description": "The first day it counts from, like 2027-01-12. Today when left out" }
+        },
+        "required": ["title", "repeat"]
+      }
+    },
+    {
+      "id": "change", "title": "Change a chore", "kind": "change",
+      "description": "Changes a chore's name, how often it comes round or who does it. Give only what should change. What was done before stays as it is.",
+      "input": {
+        "properties": {
+          "id": { "type": "string", "description": "Its id, from chores_list" },
+          "title": { "type": "string", "maxLength": 80, "description": "The new name" },
+          "repeat": { "type": "string", "enum": ["days", "weekdays", "week", "month", "once"], "description": "days: every day, or every few days. weekdays: on certain days of the week. week: once a week, on any day. month: on a day of the month. once: just once, on start" },
+          "every": { "type": "integer", "minimum": 1, "maximum": 60, "description": "For days: every how many days, up to 60. For weekdays and week: every how many weeks, up to 12. When left out it stays the same, or is 1 for a new repeat" },
+          "weekdays": { "type": "array", "items": { "type": "string", "enum": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] }, "minItems": 1, "maxItems": 7, "description": "Which days, when repeat is weekdays" },
+          "day_of_month": { "type": "integer", "minimum": 1, "maximum": 31, "description": "Which day, when repeat is month. In a shorter month it's the last day" },
+          "people": { "type": "array", "items": { "type": "string", "format": "person" }, "description": "Everyone who does it from now on, not only who's new. The first has the next turn. An empty list makes it anyone's" },
+          "start": { "type": "string", "format": "date", "description": "Another day to count from, like 2027-01-12" }
+        },
+        "required": ["id"]
+      }
+    },
+    {
+      "id": "remove", "title": "Remove chores", "kind": "remove",
+      "description": "Removes chores for good, so they never come round again. To say that one is done, use chores_tick. Gives the names of what was removed.",
+      "input": {
+        "properties": {
+          "ids": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 100, "description": "Ids from chores_list" }
+        },
+        "required": ["ids"]
+      }
+    }
   ]
 }

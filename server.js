@@ -188,6 +188,7 @@ export function todays(chores, ticksOf, today) {
 
 export const KEEP = 35; // days a tick is kept
 export const AHEAD = 7; // days shown on the page after today
+export const EARLY = 2 * AHEAD; // how many days early a chore can be done
 const MOST = 100; // chores
 const MISSING = "That chore was removed on another screen.";
 
@@ -289,6 +290,68 @@ export default async function start(rails, now = () => Date.now()) {
     return lineUp(chore, next.people, ticks, all.today);
   };
 
+  // The changes. Each runs inside `oneAtATime`.
+
+  /** Says how it should be, not "the other way", so two screens and two quick taps can't undo each other. */
+  const tick = async (body, by = null) => {
+    const all = await load();
+    const chore = all.chores.find((c) => c.id === body.chore);
+    const key = `done:${body.chore}:${body.due}`;
+    const there = all.ticks.find((t) => t.key === key);
+    if (body.done === false) {
+      if (there) { await rails.store.delete(key); rails.refresh(); }
+      return { tick: null, fresh: false };
+    }
+    if (there) return { tick: there.id, fresh: false };
+    if (!chore) { rails.refresh(); throw new Problem(MISSING, 404); }
+    const due = toDay(body.due), { at, on } = rounds(chore.repeat, toDay(chore.start));
+    const round = due === null ? null : at(on(due));
+    if (round?.from !== due || due > all.today + EARLY || due < all.today - KEEP && due !== current(chore, all.today)?.from) {
+      rails.refresh();
+      throw new Problem("That chore was just changed. Try again.", 409);
+    }
+    const value = { id: crypto.randomUUID(), chore: chore.id, title: chore.title, due: body.due, on: toText(all.today), at: new Date(now()).toISOString(), by };
+    await rails.store.put(key, value);
+    rails.refresh();
+    await read().then(tidy).catch((e) => console.error("chores:", e)); // the tick is safe, whatever happens here
+    return { tick: value.id, fresh: true };
+  };
+
+  /** Who did it. The tick's own id is needed, so an answer that comes late can't land on a newer tick. */
+  const credit = async (body) => {
+    const { ticks, family } = await read();
+    const found = ticks.find((t) => t.id === body.tick);
+    const by = family.has(body.by) ? body.by : null;
+    if (found && found.by !== by) {
+      const { key, ...tick } = found;
+      await rails.store.put(key, { ...tick, by });
+      rails.refresh();
+    }
+    return { saved: !!found };
+  };
+
+  const save = async (body) => {
+    const all = await load();
+    if (!/^[a-z0-9]{8,40}$/.test(body.id ?? "")) throw new Problem("Something went wrong. Close this and try again.");
+    const before = all.chores.find((c) => c.id === body.id);
+    if (!before && !body.isNew) throw new Problem(MISSING, 404);
+    if (!before && all.chores.length >= MOST) throw new Problem(`There's room for ${MOST} chores. Remove one first.`);
+    const chore = build(body, all);
+    if (chore !== before) {
+      await rails.store.put(`chore:${body.id}`, { added: now(), ...chore, id: body.id });
+      rails.refresh();
+    }
+    return { id: body.id };
+  };
+
+  const remove = async (body) => {
+    if (await rails.store.get(`chore:${body.id}`)) {
+      await rails.store.delete(`chore:${body.id}`); // what was done stays in the log, under the name it had then
+      rails.refresh();
+    }
+    return { id: body.id };
+  };
+
   const routes = {
     // For the tile, and with ?page for the full page.
     "GET /state": async (_, url) => {
@@ -329,65 +392,10 @@ export default async function start(rails, now = () => Date.now()) {
       };
     },
 
-    // Says how it should be, not "the other way", so two screens and two quick taps can't undo each other.
-    "POST /tick": async (_, __, body) => oneAtATime(async () => {
-      const all = await load();
-      const chore = all.chores.find((c) => c.id === body.chore);
-      const key = `done:${body.chore}:${body.due}`;
-      const there = all.ticks.find((t) => t.key === key);
-      if (body.done === false) {
-        if (there) { await rails.store.delete(key); rails.refresh(); }
-        return { tick: null, fresh: false };
-      }
-      if (there) return { tick: there.id, fresh: false };
-      if (!chore) { rails.refresh(); throw new Problem(MISSING, 404); }
-      const due = toDay(body.due), { at, on } = rounds(chore.repeat, toDay(chore.start));
-      const round = due === null ? null : at(on(due));
-      if (round?.from !== due || due > all.today + 2 * AHEAD || due < all.today - KEEP && due !== current(chore, all.today)?.from) {
-        rails.refresh();
-        throw new Problem("That chore was just changed. Try again.", 409);
-      }
-      const value = { id: crypto.randomUUID(), chore: chore.id, title: chore.title, due: body.due, on: toText(all.today), at: new Date(now()).toISOString(), by: null };
-      await rails.store.put(key, value);
-      rails.refresh();
-      await read().then(tidy).catch((e) => console.error("chores:", e)); // the tick is safe, whatever happens here
-      return { tick: value.id, fresh: true };
-    }),
-
-    // Who did it. The tick's own id is needed, so an answer that comes late can't land on a newer tick.
-    "POST /by": async (_, __, body) => oneAtATime(async () => {
-      const { ticks, family } = await read();
-      const found = ticks.find((t) => t.id === body.tick);
-      const by = family.has(body.by) ? body.by : null;
-      if (found && found.by !== by) {
-        const { key, ...tick } = found;
-        await rails.store.put(key, { ...tick, by });
-        rails.refresh();
-      }
-      return { saved: !!found };
-    }),
-
-    "POST /save": async (_, __, body) => oneAtATime(async () => {
-      const all = await load();
-      if (!/^[a-z0-9]{8,40}$/.test(body.id ?? "")) throw new Problem("Something went wrong. Close this and try again.");
-      const before = all.chores.find((c) => c.id === body.id);
-      if (!before && !body.isNew) throw new Problem(MISSING, 404);
-      if (!before && all.chores.length >= MOST) throw new Problem(`There's room for ${MOST} chores. Remove one first.`);
-      const chore = build(body, all);
-      if (chore !== before) {
-        await rails.store.put(`chore:${body.id}`, { added: now(), ...chore, id: body.id });
-        rails.refresh();
-      }
-      return { id: body.id };
-    }),
-
-    "POST /remove": async (_, __, body) => oneAtATime(async () => {
-      if (await rails.store.get(`chore:${body.id}`)) {
-        await rails.store.delete(`chore:${body.id}`); // what was done stays in the log, under the name it had then
-        rails.refresh();
-      }
-      return { id: body.id };
-    }),
+    "POST /tick": async (_, __, body) => oneAtATime(() => tick(body)),
+    "POST /by": async (_, __, body) => oneAtATime(() => credit(body)),
+    "POST /save": async (_, __, body) => oneAtATime(() => save(body)),
+    "POST /remove": async (_, __, body) => oneAtATime(() => remove(body)),
 
     // What a chore would do, while someone is still deciding.
     "POST /preview": async (_, __, body) => {
@@ -401,7 +409,147 @@ export default async function start(rails, now = () => Date.now()) {
     },
   };
 
+  // ---- What assistants can do ---------------------------------------------------------------------------------------------
+  // The same changes, with names in place of ids for people.
+
+  const MOST_ROWS = 300;
+  const names = async () => {
+    const people = await rails.people();
+    return (id) => people.find((p) => p.id === id)?.name;
+  };
+  const find = (all, id) => {
+    const chore = all.chores.find((c) => c.id === id);
+    if (!chore) throw new Problem(`There's no chore with the id "${id}". Call chores_list for the ones there are.`);
+    return chore;
+  };
+  /** A repeat from what an assistant sent. What it leaves out stays as it was, for a chore that comes round the same way. */
+  const repeatFrom = ({ repeat, every, weekdays, day_of_month }, before) => {
+    const kind = repeat ?? before?.kind;
+    if (weekdays && kind !== "weekdays") throw new Problem('For certain weekdays, repeat has to be "weekdays".');
+    if (day_of_month !== undefined && kind !== "month") throw new Problem('For a day of the month, repeat has to be "month".');
+    if (every !== undefined && (kind === "month" || kind === "once")) throw new Problem(`every doesn't work with "${kind}". It's for days, weekdays and week.`);
+    const was = before?.kind === kind ? before : {};
+    return checkRepeat({ kind, every: every ?? was.every ?? 1, days: weekdays?.map((d) => DAYS.indexOf(d)) ?? was.days, day: day_of_month ?? was.day });
+  };
+  /** A chore, how often it comes round, and who's next. */
+  const about = (chore, { ticksOf, today }, name) => {
+    const ticks = ticksOf(chore.id), next = nextUp(chore, ticks, today);
+    return {
+      id: chore.id, title: chore.title, how_often: inWords(chore.repeat), start: chore.start,
+      people: chore.people.length ? inLine(chore, ticks, today).map(name) : "anyone",
+      next: next ? { due: toText(next.from), ...(next.last > next.from && { until: toText(next.last) }), turn: name(turnOf(chore, next.n)) ?? "anyone" } : null,
+    };
+  };
+  /** The round someone means: the one that's waiting, or the one on a day. */
+  const roundFor = (chore, due, { ticksOf, today }) => {
+    const { at, on } = rounds(chore.repeat, toDay(chore.start)), ticks = ticksOf(chore.id), day = toDay(due);
+    const round = due === undefined ? current(chore, today) : at(on(day));
+    const there = round && tickOf(round, ticks);
+    if (round && (due === undefined || day <= round.last || there?.due === due)) {
+      if (round.from > today + EARLY) throw new Problem(`"${chore.title}" can be done at most ${EARLY} days early.`);
+      if (round.from < today - KEEP && round.from !== current(chore, today)?.from) throw new Problem(`That's too long ago. What was done is kept for ${KEEP} days.`);
+      return { chore, round, there };
+    }
+    const next = nextUp(chore, ticks, today);
+    throw new Problem(`"${chore.title}" isn't due ${due === undefined ? "yet" : `on ${due}`}, so nothing was changed.${next ? ` The next time is ${toText(next.from)}: give that as due if it's the one you mean.` : ""}`);
+  };
+  /** What went wrong, in words an assistant can do something with. */
+  const act = (work) => async (input, by) => {
+    try {
+      return await oneAtATime(() => work(input, by));
+    } catch (e) {
+      if (e instanceof Problem) throw e;
+      console.error("chores:", e);
+      throw new Error("That didn't work. Try again in a moment.");
+    }
+  };
+
+  const actions = {
+    due: act(async ({ from, to }) => {
+      const all = await load(), name = await names(), { today, chores, ticks, ticksOf } = all;
+      const first = from === undefined ? today : toDay(from), last = to === undefined ? first : toDay(to);
+      if (first < today - KEEP || last > today + EARLY) throw new Problem(`Choose days from ${toText(today - KEEP)} to ${toText(today + EARLY)}.`);
+      if (last < first) throw new Problem("The last day is before the first.");
+      const row = ({ chore, title, due, last, turn, done, by, late }) => ({
+        chore, title, due, ...(last > due && { until: last }), ...(late && { days_late: late }), turn: name(turn) ?? "anyone", done, ...(done && { done_by: name(by) }),
+      });
+      const now = first <= today && today <= last;
+      const rows = now ? todays(chores, ticksOf, today) : [];
+      const coming = [];
+      for (const c of chores) {
+        const { at, on } = rounds(c.repeat, toDay(c.start)), begin = Math.max(first, today + 1);
+        for (let r = at(Math.max(0, on(begin))); r && r.from <= last; r = at(r.n + 1)) {
+          // One for any day of the week can have begun before today. Then it's here once.
+          if (r.last < begin || (now && r.from <= today)) continue;
+          const tick = tickOf(r, ticksOf(c.id));
+          coming.push({ chore: c.id, title: c.title, due: tick?.due ?? toText(r.from), last: toText(r.last), turn: turnOf(c, r.n), done: !!tick, by: tick?.by });
+        }
+      }
+      rows.push(...coming.sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0)));
+      const log = ticks.filter((t) => toDay(t.on) >= first && toDay(t.on) <= last).sort((a, b) => (a.at < b.at ? 1 : -1));
+      return {
+        today: toText(today), chores: rows.slice(0, MOST_ROWS).map(row),
+        ...(first < today && { was_done: log.slice(0, MOST_ROWS).map((t) => ({ title: t.title, on: t.on, by: name(t.by) })) }),
+        ...((rows.length > MOST_ROWS || (first < today && log.length > MOST_ROWS)) && { note: "There's more than this. Ask for fewer days." }),
+      };
+    }),
+
+    list: act(async () => {
+      const all = await load(), name = await names();
+      // One for just once that's done has nothing left to say.
+      return { chores: all.chores.map((c) => about(c, all, name)).filter((c) => c.next) };
+    }),
+
+    tick: act(async ({ chores, done, due, who }, by) => {
+      const all = await load(), name = await names();
+      const wanted = chores.map((id) => roundFor(find(all, id), due, all)); // all of them or none
+      const me = all.family.has(by?.person) ? by.person : null;
+      const rows = [];
+      for (const { chore, round, there } of wanted) {
+        const day = there?.due ?? toText(round.from);
+        const { tick: id, fresh } = await tick({ chore: chore.id, due: day, done }, who ?? me);
+        // Done already: whoever did it keeps the credit, unless someone says who it was.
+        if (id && !fresh && who) await credit({ tick: id, by: who });
+        const now = done && (await read()).ticks.find((t) => t.id === id);
+        rows.push({ chore: chore.id, title: chore.title, due: day, done, ...(now && { done_on: now.on, done_by: name(now.by) }) });
+      }
+      return { chores: rows };
+    }),
+
+    add: act(async ({ title, people = [], start: from, ...when }) => {
+      const all = await load(), name = await names();
+      const chore = fromScreen({ title, people, repeat: repeatFrom(when), start: from ?? toText(all.today) }, all);
+      const same = (c) => [c.title.toLowerCase(), c.start, inWords(c.repeat), ...c.people.toSorted()].join("\n");
+      const twin = all.chores.find((c) => same(c) === same(chore) && nextUp(c, all.ticksOf(c.id), all.today)); // one that's over can be asked for again
+      const id = twin?.id ?? crypto.randomUUID().replaceAll("-", "");
+      if (!twin) await save({ ...chore, id, isNew: true });
+      const after = await read();
+      return { chore: about(find(after, id), after, name), already_there: !!twin };
+    }),
+
+    change: act(async ({ id, title, people, start: from, ...when }) => {
+      const all = await load(), name = await names(), before = find(all, id);
+      if ([title, people, from, ...Object.values(when)].every((v) => v === undefined)) throw new Problem("Say what to change, like title, people or repeat.");
+      if (when.repeat === "once" && before.repeat.kind !== "once" && from === undefined) throw new Problem("Say which day it's for, with start.");
+      await save({
+        id, title: title ?? before.title, people: people ?? inLine(before, all.ticksOf(id), all.today),
+        repeat: repeatFrom(when, before.repeat), start: from ?? before.start,
+      });
+      const after = await read();
+      return { chore: about(find(after, id), after, name) };
+    }),
+
+    /** What's gone already is fine: asking twice does no harm. */
+    remove: act(async ({ ids }) => {
+      const { chores } = await load();
+      const gone = chores.filter((c) => ids.includes(c.id));
+      for (const c of gone) await remove(c);
+      return { removed: gone.map((c) => c.title), not_there: ids.filter((id) => !gone.some((c) => c.id === id)) };
+    }),
+  };
+
   return {
+    actions,
     async fetch(request) {
       const url = new URL(request.url);
       const answer = routes[`${request.method} ${url.pathname}`];

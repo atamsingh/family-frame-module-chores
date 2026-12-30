@@ -66,6 +66,17 @@ you press Show older. A chore for just once leaves the wall the day after it's d
 
 There are no points, streaks or prizes.
 
+## Ask an assistant
+
+You can also just ask Claude, or another assistant. Connect it first, in Settings, under Assistants. Then say things like:
+
+- "Whose turn is it to do the dishes this weekend?"
+- "Maya did the bins."
+- "Add watering the plants, every Saturday. Sam and Maya take turns."
+
+It can see what's to do and what was done, mark chores done or not done, and add, change and remove them. When you don't
+say who did it, you get the credit. It looks at most 14 days ahead and 35 back.
+
 ## In every theme
 
 ![The tile in every theme](docs/themes.png)
@@ -78,6 +89,8 @@ Plain JavaScript with nothing to build. [server.js](server.js) keeps the chores 
 ```bash
 node --test
 ```
+
+[server.test.mjs](server.test.mjs) checks the chores, and [actions.test.mjs](actions.test.mjs) what assistants can do.
 
 - Days are whole numbers, so time zones and clock changes only matter in two small functions, `dayIn` and
   `untilTomorrow`.
