@@ -27,6 +27,10 @@ Press its day.
 
 ![The full page, by day and at night](docs/page.png)
 
+The same on a phone:
+
+![The full page on a phone, by day and at night](docs/phone.png)
+
 **A new chore** takes a name, whose job it is and how often. Press nobody and it's anyone's, press one person and it's
 always theirs, and press several to take turns in that order. Under "So that's" you see what you'll get.
 

@@ -127,13 +127,20 @@ const css = `
   .low.inline .item > :first-child:not(.text) { font-size: .85em; }
 
   /* The page */
-  .page { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .page { height: 100%; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); container-type: inline-size; }
   .top { display: flex; align-items: center; gap: .8em; padding: .4em .9em; min-height: 3.33em; }
   .top h1 { margin: 0; font: 700 1.5em/1.1 var(--font-display); white-space: nowrap; }
   .top .problem { flex: 1; min-width: 0; line-height: 1.15; color: var(--danger); }
   .top button { white-space: nowrap; }
   .top button, .chip, .step button, .wide { min-height: 2.4em; padding: .3em 1em; border-radius: .7em; background: var(--field); }
   .top .main { background: var(--accent); }
+  /* On a phone what went wrong gets a line of its own, and a long title two. */
+  @container (max-width: 24em) {
+    .top { flex-wrap: wrap; gap: .2em .6em; }
+    .top h1 { flex: 1; min-width: 0; font-size: 1.3em; white-space: normal; }
+    .top button { padding: .3em .8em; }
+    .top .problem { order: 1; flex: 1 0 100%; } .top .problem:empty { display: none; }
+  }
   .body { overflow: auto; overscroll-behavior: contain; container-type: inline-size; }
   .panels { display: grid; gap: 1.6em 2.4em; padding: .4em 1.2em 1.6em; align-content: start; }
   .panels > * { min-width: 0; }
@@ -831,14 +838,14 @@ export function mount(el, frame) {
   function paintPage() { if (draft) { if (!body.querySelector(".edit")) paintEdit(); } else paintHome(); }
 
   function paintHome() {
-    const add = button("main", () => open(), frame.cols < 8 ? "Add" : "Add a chore");
+    const adding = frame.cols < 8 ? "Add" : "Add a chore", add = button("main", () => open(), adding);
     top.replaceChildren(button("", () => frame.close(), "Back"), make("h1", "", "Chores"), make("span", "problem"), add);
     const at = body.scrollTop;
     const panels = make("div", "panels home");
 
     const today = make("section", "today", make("h2", "", "Today", make("small", "", says(state.today, { weekday: "long", day: "numeric", month: "long" }))));
     if (!state.chores) {
-      today.append(make("p", "", "No chores yet. Pick one to start with, or press Add a chore for one of your own."),
+      today.append(make("p", "", `No chores yet. Pick one to start with, or press ${adding} for one of your own.`),
         make("div", "chips", ...IDEAS.map((idea) => button("chip", () => open(null, idea), idea[0]))));
       panels.append(today);
       if (state.log.length) panels.append(drawLog());
