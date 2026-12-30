@@ -76,6 +76,14 @@ const css = `
   .low .flat .note { flex: none; white-space: nowrap; }
   .low .more { width: auto; font-size: 1em; }
   .low .say { width: 100%; }
+  /* Smaller letters don't make chores harder to press with a finger: --less is how much smaller they are. */
+  @media (pointer: coarse) {
+    .tile .row { min-height: max(2.5em, min(32px, 2.5em / var(--less, 1))); }
+    .tile .more { min-height: max(2em, min(32px, 2em / var(--less, 1))); }
+    .low .rows .row, .low .more { min-height: max(1.85em, min(32px, 1.85em / var(--less, 1))); }
+    .tile .by { min-width: min(32px, 2em / var(--less, 1)); justify-items: end; }
+    .say .main { min-height: max(2.6em, min(32px, 2.6em / var(--less, 1))); }
+  }
 
   /* The tile on a day without chores: what's coming, with no circles to tick */
   .soon { flex: 1; min-width: 0; min-height: 0; overflow: clip; overflow-clip-margin: .15em; display: grid; align-content: start; gap: .5em 1.8em; }
@@ -287,6 +295,26 @@ let draft = null;
 /** What the tile asked for when it opened the page, so it's only done once. */
 let answered = null;
 
+/**
+ * What to show for someone who wants the letters at `text`, 1 being the usual size: this is where that's decided.
+ * `find(by, scale, usual)` gives a layout in letters that much larger, or null: with the largest `scale` that fits when it gets none,
+ * and else with that one and like the `usual` layout. Smaller letters are as much smaller as someone asks, and what comes free is for
+ * more chores. Larger ones show fewer first, as long as that's still `enough`, and are otherwise as large as they can be.
+ * `readable(scale)` is how much smaller letters of that scale can get.
+ */
+export function sized(text, find, enough, readable = () => 0) {
+  const usual = find(1), good = (found) => found && !found.poor && enough(found, usual);
+  if (text < 1) {
+    const by = Math.max(text, Math.min(1, readable(usual?.scale))), found = find(by, usual?.scale ?? 1, usual);
+    return good(found) ? found : usual && { ...usual, letters: by };
+  }
+  for (let tenths = Math.round(text * 10); usual && tenths > 10; tenths--) {
+    const found = find(tenths / 10, usual.scale, usual);
+    if (good(found)) return found;
+  }
+  return usual;
+}
+
 export function mount(el, frame) {
   const full = frame.view === "page";
   const root = make("div", full ? "page" : "tile");
@@ -440,31 +468,50 @@ export function mount(el, frame) {
   const small = !low && (frame.cols < 3 || frame.rows < 3), narrow = frame.cols < 6;
   let fitted = null;
 
+  // How large someone wants the letters, and how large they are in what's being tried or shown. All scales below are without it.
+  const text = frame.text ?? 1;
+  let letters = 1, from = 0, to = Infinity;
+  const size = (scale, by = letters) => {
+    root.style.fontSize = text === 1 ? `${scale}em` : `${scale * by * 0.3 * frame.cell}px`; // `text` is in the em outside
+    root.style.setProperty("--less", Math.min(by, 1));
+  };
+  /** The layout `find` gives for the size of letters someone wants. */
+  const forText = (find, enough) => sized(text, (by, scale, usual) => {
+    [letters, from, to] = scale ? [by, scale, scale] : [by, 0, Infinity];
+    const found = find(usual);
+    return found && { ...found, letters: by };
+  }, enough, (scale) => (touch() ? 13 / (frame.cell * 0.3 * (scale ?? leastScale())) : 0));
+  /** Enough of the chores that are usually there: more than one, and a third of them. */
+  const enoughOf = (n, usual) => n >= Math.max(Math.min(usual, 2), usual / 3);
+
   const SCALES = [4, 3.6, 3.2, 2.8, 2.4, 2, 1.8, 1.6, 1.45, 1.3, 1.15, 1];
-  const scales = (most) => { const least = leastScale(); return SCALES.filter((s) => s > least && s <= most).concat(least); };
+  const scales = (most) => { const least = leastScale(); return SCALES.filter((s) => s > least && s <= Math.min(most, to)).concat(least); };
   /** A few words, as large as the tile has room for, next to each other or below each other. */
   function say(...inside) {
     const box = make("div", "say", ...inside), wide = frame.rows <= 3 && frame.cols > frame.rows, long = frame.rows > frame.cols * 2.6;
     root.replaceChildren(box);
+    const p = box.querySelector("p"), tally = box.querySelector(".tally"), all = inside.flat().filter(Boolean);
+    const brief = p?.textContent.includes(",") ? make("p", "", p.textContent.split(",")[0]) : p;
+    /** On a phone the letters can't get as small as the tile: then the first words matter most, so with each `less` there are fewer. */
+    const show = ({ scale, across, less, letters: by }) => {
+      box.replaceChildren(...all.filter((e) => !(less > 0 && e === tally) && !(less > 3 && e === p)).map((e) => (less > 2 && e === p ? brief : e)));
+      box.className = `say${narrow ? " small" : ""}${across ? " across" : ""}${long ? " long" : ""}${less > 1 ? " tight" : ""}`;
+      size(scale, by);
+    };
     const words = () => [...box.querySelectorAll("b, p, button")].every((e) => !broken(e));
-    let tight = "";
-    const fits = () => scales(4).some((scale) => (wide ? [true, false] : [false]).some((across) => {
-      box.className = `say${narrow ? " small" : ""}${across ? " across" : ""}${long ? " long" : ""}${tight}`;
-      root.style.fontSize = `${scale}em`;
-      return box.scrollHeight <= box.clientHeight + 1 && box.scrollWidth <= box.clientWidth + 1 && words();
-    }));
-    // On a phone the letters can't get as small as the tile: then the first words matter most.
-    const p = box.querySelector("p");
-    for (const less of [() => box.querySelector(".tally")?.remove(), () => { tight = " tight"; }, () => { if (p?.textContent.includes(",")) p.textContent = p.textContent.split(",")[0]; }, () => p?.remove()]) {
-      if (fits()) return;
-      less();
-    }
-    fits();
+    const find = () => {
+      for (let less = 0; less < 5; less++) for (const scale of scales(4)) for (const across of wide ? [true, false] : [false]) {
+        show({ scale, across, less });
+        if (box.scrollHeight <= box.clientHeight + 1 && box.scrollWidth <= box.clientWidth + 1 && words()) return { scale, across, less };
+      }
+      return { scale: leastScale(), across: false, less: 4, poor: true };
+    };
+    // Larger letters can do without the faces, and without a hint above a button.
+    show(forText(find, (found, usual) => found.less <= Math.max(usual.less, box.querySelector("button") ? 4 : 1)));
   }
   /** How many chores each person has, for a tile that's too narrow for their names. */
   const tally = (groups) => frame.rows > 3 && groups.length > 1 && make("div", "tally", ...groups.map((g) => make("div", "", faceOf(g.who), String(g.chores.length))));
   function paintTile() {
-    root.style.fontSize = "";
     root.className = low ? "tile low" : "tile";
     if (!state.chores) {
       if (small && frame.rows < 4) return say(make("b", "", "Add a chore"));
@@ -496,13 +543,14 @@ export function mount(el, frame) {
     // While people are ticking, everything stays where it is.
     const keys = sent.map(keyOf), still = fitted && Date.now() < stillUntil && fitted.all.length === keys.length && keys.every((k) => fitted.all.includes(k));
     state.rows = still ? [...sent].sort((a, b) => fitted.all.indexOf(keyOf(a)) - fitted.all.indexOf(keyOf(b))) : sent;
-    if (!still) fitted = (low ? fitLow : fit)(head, list, more, keys);
-    (low ? arrangeLow : arrange)(head, list, more, fitted);
+    const draw = low ? arrangeLow : arrange, whole = (layout) => { draw(head, list, more, layout); return good([...list.querySelectorAll(".title")], "uncut"); };
+    if (!still) fitted = forText((usual) => (low ? fitLow : fit)(head, list, more, keys, usual), (found, usual) => found.solo === usual.solo && enoughOf(found.show.length, usual.show.length) && (whole(found) || !whole(usual)));
+    draw(head, list, more, fitted);
     return !fitted.poor;
   }
   /** Side by side: as a grid, or one after the other like words when a grid has no room for them all. */
-  function arrangeLow(head, list, more, { scale, across, even, show }) {
-    root.style.fontSize = `${scale}em`;
+  function arrangeLow(head, list, more, { scale, across, even, show, letters: by }) {
+    size(scale, by);
     const rows = state.rows.filter((r) => show.includes(keyOf(r))), rest = state.rows.filter((r) => !show.includes(keyOf(r))), open = rest.filter((r) => !isDone(r)).length;
     more.textContent = `and ${open} more`; // what's done isn't worth the room here
     const all = [...rows.map((r) => drawRow(r, true)), ...(open ? [more] : [])], tall = Math.ceil(all.length / across);
@@ -539,10 +587,10 @@ export function mount(el, frame) {
       const layout = { all, scale: least, show: order.slice(0, n), ...way };
       if (fits(layout, titled)) return layout;
     }
-    return { all, scale: least, show: order.slice(0, 1), across: 1, even: true };
+    return { all, scale: least, show: order.slice(0, 1), across: 1, even: true, poor: true };
   }
-  function arrange(head, list, more, { scale, across, show, solo = "", lines = 2 }) {
-    root.style.fontSize = `${scale}em`;
+  function arrange(head, list, more, { scale, across, show, solo = "", lines = 2, letters: by }) {
+    size(scale, by);
     root.style.setProperty("--calm", Math.min(1, 2 / scale)); // very large letters are for the chores, not for the heading
     list.style.setProperty("--lines", lines);
     list.className = `rows ${solo}${lines > 2 ? " wordy" : ""}`;
@@ -568,9 +616,10 @@ export function mount(el, frame) {
     if (solo && frame.rows > 3) head.hidden = words.scrollWidth > words.clientWidth + 1;
   }
   /** The smallest letters. On a phone a cell is tiny, and so is an em. */
-  const leastScale = () => (matchMedia("(pointer: coarse)").matches ? Math.max(1, 13 / (frame.cell * 0.3)) : 1);
+  const leastScale = () => Math.max(from, touch() ? Math.max(1, 13 / (frame.cell * 0.3)) : 1);
+  const touch = () => matchMedia("(pointer: coarse)").matches;
   /** As big as it goes, for reading across a room: large letters for a few chores, smaller for many. */
-  function fit(head, list, more, all) {
+  function fit(head, list, more, all, usual) {
     const least = leastScale(), titles = () => [...list.querySelectorAll(".title")];
     const fits = (layout, titled = "whole") => {
       arrange(head, list, more, layout);
@@ -592,7 +641,7 @@ export function mount(el, frame) {
       return big;
     };
     if (all.length === 1) {
-      const solo = largest([{ across: 1, solo: "solo" }, { across: 1, solo: "solo tall" }], 4);
+      const solo = largest(["solo", "solo tall"].filter((way) => !usual?.solo || way === usual.solo).map((solo) => ({ across: 1, solo })), 4);
       if (solo) return solo;
     }
     const found = largest(frame.cols >= 10 && all.length > 2 ? [{ across: 1 }, { across: 2 }] : [{ across: 1 }], all.length < 5 ? 2.8 : 2)
@@ -640,10 +689,13 @@ export function mount(el, frame) {
     const head = make("button", "head"), body = make("div", "soon");
     head.type = "button";
     root.replaceChildren(head, body);
-    const layout = fitSoon(head, body, days);
+    const long = (line) => line.scrollWidth > line.clientWidth + 1, trim = () => { for (const line of body.querySelectorAll("h3")) if (long(line)) line.querySelector("small")?.remove(); };
+    const whole = (layout) => { drawSoon(head, body, days, layout); trim(); return good([...body.querySelectorAll(".title")], "uncut") && ![...body.querySelectorAll("h3")].some(long); };
+    const seen = ({ room = Infinity }) => Math.min(room, total(first));
+    const layout = forText((usual) => fitSoon(head, body, days, usual), (found, usual) => (usual ? (found.kind === usual.kind || !["count", "single"].some((k) => k === found.kind || k === usual.kind)) && enoughOf(seen(found), seen(usual)) && (whole(found) || !whole(usual)) : whole(found)));
     if (!layout) { root.className = strip ? "tile low" : "tile"; return inShort(); }
     drawSoon(head, body, days, layout);
-    for (const line of body.querySelectorAll("h3")) if (line.scrollWidth > line.clientWidth + 1) line.querySelector("small")?.remove();
+    trim();
   }
   function drawItem(chore, day, withFace) {
     const note = until(chore.last, day.day);
@@ -676,7 +728,7 @@ export function mount(el, frame) {
     },
   };
   /** `aside` is where the headings go: above the chores, or next to them ("side"), or on one line above them ("inline"). */
-  function drawSoon(head, body, days, { kind, scale, count = 1, across = 1, aside = "", room = Infinity, lines = 2, air = 0, loose = false, beside = false }) {
+  function drawSoon(head, body, days, { kind, scale, count = 1, across = 1, aside = "", room = Infinity, lines = 2, air = 0, loose = false, beside = false, letters: by = letters }) {
     const [first] = days, shown = days.slice(0, count);
     const name = (day) => [heading(day.day, state.today), total(day) > 1 && make("small", "", chores(total(day)))];
     const aim = aside && count === 1 && kind !== "single";
@@ -685,11 +737,14 @@ export function mount(el, frame) {
     // On one line with the headings it takes no room from the chores.
     if (kind === "list" && aside === "inline" && total(first) > room) head.append(make("span", "rest", `and ${total(first) - room} more`));
     const words = head.firstChild;
+    // On a phone the heading is as small as it can be.
+    const heads = by < 1 && touch() ? Math.max(by, Math.min(1, 13 / (frame.cell * 0.3))) : by;
+    size(1, heads);
     if (small) words.style.whiteSpace = "normal"; // a narrow and tall one has room for two lines
     const tight = () => words.scrollWidth > words.clientWidth + 1 || head.scrollWidth > head.clientWidth + 1;
     for (const text of ["Nothing today", "All clear"]) if (tight()) words.textContent = text;
     if (aim && tight()) head.querySelector("small")?.remove();
-    body.style.fontSize = `${scale}em`;
+    body.style.fontSize = `${(scale * by) / heads}em`;
     body.style.gridTemplateColumns = beside ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)";
     body.style.setProperty("--lines", lines);
     body.style.setProperty("--note", `${0.72 / scale}em`); // small text next to large letters, but never smaller than elsewhere
@@ -708,7 +763,7 @@ export function mount(el, frame) {
     }));
   }
   /** The way to show it that reads best from across a room: the largest letters, and both days when that hardly makes them smaller. */
-  function fitSoon(head, body, days) {
+  function fitSoon(head, body, days, usual) {
     const least = leastScale(), [first, second] = days, n = total(first);
     const titles = () => [...body.querySelectorAll(".title")];
     const fits = (layout, titled = "whole") => {
@@ -730,7 +785,7 @@ export function mount(el, frame) {
       return big;
     };
     const wide = frame.cols >= 8, flat = strip || (frame.cols >= 10 && frame.rows <= 5), grouped = wide && first.groups.length > 1 && !first.more;
-    const asides = strip ? ["side", "inline"] : flat ? ["", "side"] : [""];
+    const asides = usual ? [usual.aside ?? ""] : strip ? ["side", "inline"] : flat ? ["", "side"] : [""];
     const best = (count) => {
       const layouts = [];
       if (count === 1 && n === 1) for (const aside of strip ? ["side"] : [""]) layouts.push({ kind: "single", across: 1, aside }, { kind: "single", across: 0, aside });
@@ -740,7 +795,9 @@ export function mount(el, frame) {
         for (const across of [1, 2, 3, 4]) if (across === 1 || (n >= across && frame.cols >= across * 3)) layouts.push({ kind: "list", across, aside });
       }
       const worth = (l) => l.scale * (l.kind === "people" && frame.cols > frame.rows && !strip ? 1.3 : 1);
-      return layouts.filter(Boolean).map((l) => largest({ ...l, count }, l.kind === "single" ? 4 : 2.4)).filter(Boolean).sort((a, b) => worth(b) - worth(a) || (strip ? b.across - a.across : 0))[0];
+      // A single chore stays one, and with the larger headings next to the chores it stays the same number of days.
+      const like = (l) => !usual || ((l.aside ?? "") === asides[0] && (usual.kind === "single" ? l.kind === "single" && l.across === usual.across : !asides[0] || count === (usual.count ?? 1)));
+      return layouts.filter((l) => l && like(l)).map((l) => largest({ ...l, count }, l.kind === "single" ? 4 : 2.4)).filter(Boolean).sort((a, b) => worth(b) - worth(a) || (strip ? b.across - a.across : 0))[0];
     };
     /** When it's too much for that: longer titles, then what each person does one after the other, then only some of it. */
     const some = () => {

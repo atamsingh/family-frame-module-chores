@@ -37,7 +37,7 @@ globalThis.matchMedia = () => ({ matches: false });
 globalThis.getComputedStyle = () => ({ fontSize: "10px", fontWeight: "400", fontFamily: "x" });
 globalThis.addEventListener = globalThis.removeEventListener = () => {};
 
-const { byPerson, comingUp, fairly, heading, mount, shorten, until } = await import("./views.js");
+const { byPerson, comingUp, fairly, heading, mount, shorten, sized, until } = await import("./views.js");
 const manifest = JSON.parse(await readFile(new URL("module.json", import.meta.url), "utf8"));
 
 const TODAY = "2027-01-12"; // a Tuesday
@@ -47,10 +47,10 @@ const row = (chore, title, turn, more) => ({ chore, title, turn, due: TODAY, las
 const ELEVEN = ["Dishes", "Laundry", "Bins", "Plants", "Cat", "Table", "Desk", "Sink", "Stairs", "Towels", "Windows"].map((title, i) => ({ title, turn: ["sam", "maya", "alex"][i % 3] }));
 
 /** The tile at a size, with what the server says. */
-async function tile(size, state, { family = [SAM, MAYA, ALEX], touched = false } = {}) {
+async function tile(size, state, { family = [SAM, MAYA, ALEX], touched = false, text } = {}) {
   const [cols, rows] = size.split("x").map(Number), el = new Node("div"), t = { calls: [], opened: [], asked: 0 };
   const done = await mount(el, {
-    view: "today", cols, rows, cell: 90, people: () => family, onRefresh() {},
+    view: "today", cols, rows, cell: 90, text, people: () => family, onRefresh() {},
     face: (id) => (family.some((p) => p.id === id) ? Object.assign(new Node("i"), { className: "face", who: id }) : null),
     who: async () => { t.asked++; return SAM; }, pick: async () => null,
     openFull: (what) => t.opened.push(what),
@@ -203,4 +203,30 @@ test("at every size, chores to do are shown or counted", async () => {
     const t = await tile(size, { ...empty(), rows });
     assert.ok(t.find(".tick").length === 11 || /^11to do/.test(t.text), `${size}: ${t.text}`);
   }
+});
+
+// ---- The size of the letters
+
+test("smaller letters show more chores, and larger ones fewer, but never smaller letters", () => {
+  // A tile with room for eight chores in letters of 1, half as many when they're twice as large. There are nine.
+  const find = (by, scale, usual) => {
+    if (usual) assert.equal(scale, usual.scale);
+    return { scale: 1, letters: by, shown: Math.min(9, Math.floor(8 / by)) };
+  };
+  const enough = (found, usual) => found.shown >= usual.shown / 1.5;
+  const at = (text) => sized(text, find, enough);
+  assert.deepEqual([0.6, 0.8, 1, 1.2, 1.6].map((t) => at(t).shown), [9, 9, 8, 6, 6]);
+  assert.deepEqual([0.6, 0.8, 1, 1.2, 1.6].map((t) => at(t).letters), [0.6, 0.8, 1, 1.2, 1.3]);
+  const no = () => false, usual = { scale: 2, letters: 1 };
+  assert.equal(sized(1.6, () => usual, no), usual, "when nothing larger will do, it's as it was");
+  assert.deepEqual(sized(0.7, () => usual, no), { scale: 2, letters: 0.7 }, "and smaller can always be the same");
+  assert.equal(sized(1.3, () => null, no), null);
+  assert.equal(sized(0.6, () => usual, no, () => 0.8).letters, 0.8, "still readable on a phone");
+});
+
+test("a tile goes by the text size, and does without on an older frame", async () => {
+  const rows = [row("a", "Dishes", "sam")], size = async (more) => (await tile("6x4", { ...empty(), rows }, more)).root.style.fontSize;
+  assert.equal(await size(), "4em");
+  assert.equal(await size({ text: 1 }), "4em");
+  assert.equal(parseFloat(await size({ text: 0.5 })), 4 * 0.5 * 27);
 });

@@ -13,8 +13,8 @@ add your first chore. Add your family first, in Settings under Family, so chores
 
 **On the wall.** Tap a chore to tick it off, and tap it again to undo. The first time, the frame asks who's there, and
 remembers it for a while. Skip it if you like: the tick is already saved. Is it the wrong face? Press the face and choose
-another. The more room a tile has, the larger its letters. It can be any size from 2x2 to 12x12, and 12x2 puts the chores
-next to each other in a strip.
+another. The more room a tile has, the larger its letters. A smaller Text size shows more chores, and a larger one fewer. It can
+be any size from 2x2 to 12x12, and 12x2 puts the chores next to each other in a strip.
 
 **A day with nothing to do** shows what's coming: the next day with chores, what they are and whose turn it is, and the day
 after that when there's room. There's nothing to tick there yet.
