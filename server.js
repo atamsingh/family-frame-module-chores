@@ -184,10 +184,35 @@ export function todays(chores, ticksOf, today) {
   return rows.sort((a, b) => group(a) - group(b) || b.late - a.late);
 }
 
+/** The next days with something to do, two at most, for a day without chores: the first one however far away it is, and the
+ *  one after it when that's within a week. What takes several days is there on its first. No more chores than fit a tile. */
+export function comingUp(chores, ticksOf, today) {
+  const byDay = new Map();
+  for (const chore of chores) {
+    const ticks = ticksOf(chore.id), { at } = rounds(chore.repeat, toDay(chore.start));
+    // Two of each chore are enough to find the first two days.
+    for (let round = nextUp(chore, ticks, today), n = 0; round && n < 2; round = at(round.n + 1)) {
+      if (round.from <= today || tickOf(round, ticks)) continue;
+      n++;
+      const turn = turnOf(chore, round.n), waits = round.last > round.from;
+      if (!byDay.has(round.from)) byDay.set(round.from, []);
+      byDay.get(round.from).push({ title: chore.title, ...(turn && { turn }), ...(waits && { last: toText(round.last) }) });
+    }
+  }
+  const days = [...byDay].sort(([a], [b]) => a - b).slice(0, 2).filter(([day], i) => !i || day <= today + AHEAD);
+  let room = SOON;
+  return days.flatMap(([day, all]) => {
+    const list = all.sort((a, b) => !!a.last - !!b.last).slice(0, room);
+    room -= list.length;
+    return list.length ? [{ day: toText(day), chores: list, ...(all.length > list.length && { more: all.length - list.length }) }] : [];
+  });
+}
+
 // ---- Saving -------------------------------------------------------------------------------------------------------------
 
 export const KEEP = 35; // days a tick is kept
 export const AHEAD = 7; // days shown on the page after today
+export const SOON = 40; // chores to come that a tile has room for
 export const EARLY = 2 * AHEAD; // how many days early a chore can be done
 const MOST = 100; // chores
 const MISSING = "That chore was removed on another screen.";
@@ -358,13 +383,14 @@ export default async function start(rails, now = () => Date.now()) {
       const all = await oneAtATime(load);
       const { chores, ticksOf, ticks, today, reload } = all;
       const rows = todays(chores, ticksOf, today);
-      // What's next, for a day with nothing on it.
+      // What's next, for the page on a day with nothing on it.
       const coming = chores.map((c) => ({ c, round: nextUp(c, ticksOf(c.id), today) })).filter((x) => x.round?.from > today).sort((a, b) => a.round.from - b.round.from)[0];
       const state = {
         today: toText(today), reload, chores: chores.length, rows,
         next: coming ? { title: coming.c.title, day: toText(coming.round.from), turn: turnOf(coming.c, coming.round.n) } : null,
       };
-      if (!url.searchParams.has("page")) return state;
+      // Only the tile shows these, and only on a day with nothing on it. Version 1.1 of the views uses `next` instead.
+      if (!url.searchParams.has("page")) return rows.length ? state : { ...state, coming: comingUp(chores, ticksOf, today) };
 
       const all35 = url.searchParams.get("page") === "all";
       const log = ticks.filter((t) => toDay(t.on) >= today - (all35 ? KEEP : 6)).sort((a, b) => (a.at < b.at ? 1 : -1));

@@ -2,7 +2,7 @@
 
 Today's chores on the wall, with a face for whose turn it is. Tap one when it's done.
 
-![Every size of the tile](docs/views.png)
+![The tile in the sizes to choose from](docs/views.png)
 
 ## Add it to your frame
 
@@ -13,7 +13,13 @@ add your first chore. Add your family first, in Settings under Family, so chores
 
 **On the wall.** Tap a chore to tick it off, and tap it again to undo. The first time, the frame asks who's there, and
 remembers it for a while. Skip it if you like: the tick is already saved. Is it the wrong face? Press the face and choose
-another. The more room a tile has, the larger its letters.
+another. The more room a tile has, the larger its letters. It can be any size from 2x2 to 12x12, and 12x2 puts the chores
+next to each other in a strip.
+
+**A day with nothing to do** shows what's coming: the next day with chores, what they are and whose turn it is, and the day
+after that when there's room. There's nothing to tick there yet.
+
+![A day without chores, in a few sizes](docs/empty.png)
 
 **The full page** opens when you press the tile anywhere else, or its icon on the bar. It has today's chores, the next
 seven days with whose turn it'll be, and who did what lately. Press a chore under Coming up to change it. Doing one early?
@@ -90,7 +96,8 @@ Plain JavaScript with nothing to build. [server.js](server.js) keeps the chores 
 node --test
 ```
 
-[server.test.mjs](server.test.mjs) checks the chores, and [actions.test.mjs](actions.test.mjs) what assistants can do.
+[server.test.mjs](server.test.mjs) checks the chores, [views.test.mjs](views.test.mjs) what the tile shows, and
+[actions.test.mjs](actions.test.mjs) what assistants can do.
 
 - Days are whole numbers, so time zones and clock changes only matter in two small functions, `dayIn` and
   `untilTomorrow`.

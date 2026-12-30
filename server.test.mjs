@@ -1,7 +1,7 @@
 // Checks the server half without a frame, with a clock that stands still until it's told. Run it with: node --test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import start, { KEEP, checkRepeat, current, dayIn, inWords, rounds, toDay, toText, turnOf, untilTomorrow, weekday } from "./server.js";
+import start, { AHEAD, KEEP, SOON, checkRepeat, current, dayIn, inWords, rounds, toDay, toText, turnOf, untilTomorrow, weekday } from "./server.js";
 
 const ZONE = "America/New_York";
 const SAM = { id: "sam", name: "Sam", color: "#b4552d" }, KIM = { id: "kim", name: "Kim", color: "#2d6ab4" }, ANA = { id: "ana", name: "Ana", color: "#3f7d3a" };
@@ -141,6 +141,69 @@ test("repeats that make no sense are refused", () => {
 });
 
 // ---- Late
+
+// ---- A day with nothing to do
+
+const once = { kind: "once" }, weekly = { kind: "week", every: 1 };
+const names = (coming) => coming.map((d) => [d.day, d.chores.map((c) => c.title)]);
+
+test("a day without chores says what's in the next two days that have some, and whose turn it is", async () => {
+  const f = await open();
+  await f.add("Bins", once, { start: "2027-01-14", people: ["sam"] });
+  await f.add("Dishes", once, { start: "2027-01-13", people: ["kim"] });
+  await f.add("Laundry", once, { start: "2027-01-13" });
+  await f.add("Windows", once, { start: "2027-01-15" });
+  const { rows, coming, next } = await f.state();
+  assert.deepEqual(rows, []);
+  assert.deepEqual(names(coming), [["2027-01-13", ["Dishes", "Laundry"]], ["2027-01-14", ["Bins"]]]);
+  assert.equal(coming[0].chores[0].turn, "kim");
+  assert.ok(!("turn" in coming[0].chores[1]), "anyone's");
+  assert.equal(next.title, "Dishes"); // what 1.1 of the views shows
+});
+
+test("the first day is there however far away it is, the second only within a week", async () => {
+  const f = await open();
+  await f.add("Filters", once, { start: "2027-04-01" });
+  assert.deepEqual(names((await f.state()).coming), [["2027-04-01", ["Filters"]]]);
+  await f.add("Bins", once, { start: toText(toDay("2027-01-12") + AHEAD + 1) });
+  await f.add("Dishes", once, { start: "2027-01-16" });
+  assert.deepEqual(names((await f.state()).coming), [["2027-01-16", ["Dishes"]]]);
+  await f.add("Laundry", once, { start: toText(toDay("2027-01-12") + AHEAD) });
+  assert.deepEqual(names((await f.state()).coming), [["2027-01-16", ["Dishes"]], ["2027-01-19", ["Laundry"]]]);
+});
+
+test("a chore that takes any day of the week is there once, last, with its last day", async () => {
+  const f = await open();
+  await f.add("Vacuum", weekly, { start: "2027-01-18" });
+  await f.add("Dishes", daily, { start: "2027-01-18", people: ["sam", "kim"] });
+  const { coming } = await f.state();
+  assert.deepEqual(names(coming), [["2027-01-18", ["Dishes", "Vacuum"]], ["2027-01-19", ["Dishes"]]]);
+  assert.equal(coming[0].chores[1].last, "2027-01-24");
+  assert.ok(!("last" in coming[0].chores[0]));
+  assert.notDeepEqual(coming[0].chores[0].turn, coming[1].chores[0].turn);
+});
+
+test("what's done early isn't coming any more", async () => {
+  const f = await open();
+  const bins = await f.add("Bins", once, { start: "2027-01-14" });
+  await f.add("Dishes", once, { start: "2027-01-15" });
+  await f.tick(bins, "sam", "2027-01-14");
+  assert.deepEqual(names((await f.state()).coming), [["2027-01-15", ["Dishes"]]]);
+});
+
+test("what's coming is only sent to a tile on a day without chores, and stays small", async () => {
+  const f = await open();
+  assert.deepEqual((await f.state()).coming, []);
+  for (let i = 0; i < SOON + 5; i++) await f.add(`Chore ${i}`, once, { start: "2027-01-13" });
+  await f.add("Later", once, { start: "2027-01-14" });
+  const { coming } = await f.state();
+  assert.equal(coming.length, 1);
+  assert.equal(coming[0].chores.length, SOON);
+  assert.equal(coming[0].more, 5);
+  assert.ok(!("coming" in (await f.page())));
+  await f.add("Dishes", daily);
+  assert.ok(!("coming" in (await f.state())));
+});
 
 test("a late chore says how late it is, and gives way when the next one is due", async () => {
   const f = await open();
