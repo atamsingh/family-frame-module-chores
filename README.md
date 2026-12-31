@@ -112,3 +112,7 @@ node --test
 - A screen says which day's chore it means and how it should be, `{ "done": true }`. So two screens, two quick taps or a
   tap at midnight can't undo each other or land on the wrong day.
 - To try a change, follow `contributions/modules.md` in the Family Frame repo.
+
+## Licence
+
+[MIT](LICENSE).
