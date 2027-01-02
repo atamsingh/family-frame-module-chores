@@ -26,105 +26,38 @@ const css = `
   .turn { flex: none; display: grid; }
   .nobody { width: 1.5em; height: 1.5em; border: .1em dashed var(--dim); border-radius: 50%; color: var(--dim); display: grid; place-items: center; line-height: 1; }
 
-  /* The tile */
-  .tile { height: 100%; padding: .5em .75em; display: flex; flex-direction: column; overflow: hidden; cursor: pointer; }
-  .head { flex: none; width: 100%; min-height: 2em; display: flex; align-items: center; justify-content: space-between; gap: .6em; color: var(--dim); white-space: nowrap; }
-  .head b { font: 700 calc(1.15em * var(--calm, 1))/1.2 var(--font-display); color: var(--ink); overflow: hidden; text-overflow: ellipsis; }
-  .head.cheer b { color: var(--accent); }
-  .head span { font-size: calc(.85em * var(--calm, 1)); }
-  .rows { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(min-content, 1fr); align-content: start; column-gap: 1.6em; }
-  .rows .row { max-height: 4.4em; }
-  .tile .note { white-space: normal; }
-  .more { flex: none; min-height: 2em; width: 100%; color: var(--dim); font-size: .85em; }
+  /* The tile. How a list looks is further down, the same as in Groceries and Notes. */
+  .head.cheer .title { color: var(--accent); }
+  .tile .row { min-height: calc(var(--row) + var(--air)); box-sizing: border-box; }
+  .tile .tick { gap: 0; }
+  .tile .title { padding: 0; } .tile .row .title { font-weight: 500; }
+  .tile .mark .box { width: 1.25em; height: 1.25em; } .tile .mark .box svg { font-size: .8em; }
+  .tile .by { min-width: 1.7em; padding: 0; justify-items: end; } .tile .by > * { font-size: .833em; }
+  .tile .note { font-size: .83em; white-space: nowrap; }
+  .soon .words { font-weight: 400; } .soon .ff-face { font-size: .833em; } .tile .soon .ff-face > * { font-size: 1em; }
+  .soon .whose { grid-auto-flow: column; gap: .15em; }
+  .any { width: 1.25em; height: 1.25em; color: var(--dim); display: grid; place-items: center; }
+  .any svg { font-size: 1.15em; stroke-width: 2; }
+  .rest { color: var(--dim); }
+  .tile.low .aside { grid-template-columns: 6em minmax(0, 1fr); } .low .aside .title { white-space: normal; }
   .say { height: 100%; display: grid; place-content: center; justify-items: center; text-align: center; gap: .5em; }
+  .tile > .say { padding: .4em .6em; }
   .say b { font: 700 1.5em/1.15 var(--font-display); text-wrap: balance; }
   .say .number { font-size: 2.6em; line-height: 1; color: var(--accent); }
   .say .check { font-size: 2.2em; color: var(--accent); }
-  .say p { margin: 0; text-wrap: balance; color: var(--dim); display: flex; flex-wrap: wrap; gap: .1em .4em; align-items: center; justify-content: center; overflow-wrap: anywhere; }
+  .say p { margin: 0; text-wrap: balance; color: var(--dim); overflow-wrap: anywhere; }
   .say.small b:not(.number) { font-size: 1.05em; }
   .say.across b, .say.across .main { white-space: nowrap; }
   .say.across { grid-auto-flow: column; align-items: center; gap: .9em; }
-  .say.tight { gap: .2em; margin: -.3em -.4em; height: calc(100% + .6em); }
+  .say.tight { gap: .2em; padding: .1em .2em; }
   .say.tight p { line-height: 1.2; }
   .say.long { align-content: space-evenly; }
   .say.long .tally { font-size: 1.6em; }
   .tally { display: grid; gap: .5em; }
   .tally > * { display: flex; align-items: center; gap: .5em; font-weight: 600; }
-
-  /* One chore for today: as large as the tile, with its face next to it, or below each other in a tall one */
-  .solo { align-content: center; }
-  .solo .row, .wordy .row { max-height: none; }
-  .solo .title { -webkit-line-clamp: 3; }
-  .solo.tall .title { -webkit-line-clamp: 6; }
-  .solo.tall .row, .solo.tall .tick { flex-direction: column; align-items: start; justify-content: center; gap: .35em; }
-  .solo.tall .row > *, .solo.tall .text { flex: none; width: 100%; }
-  .solo.tall .box, .solo.tall .turn, .solo.tall .by > *, .solo.tall .tick > :last-child:not(.text) { font-size: 1.4em; }
-  .solo.tall .by { padding: 0; place-items: start; }
   .main { background: var(--accent); color: var(--on-accent); font-weight: 600; }
   .say .main { min-height: 2.6em; padding: 0 1.1em; border-radius: .7em; }
-
-  /* A wide tile of two or three rows: chores next to each other, and no heading unless there's something to say */
-  .low { flex-direction: row; gap: 1.4em; padding: .28em .75em; }
-  .low .head { width: auto; max-width: 34%; min-height: 0; white-space: normal; }
-  .low .rows { align-content: stretch; column-gap: 1.1em; }
-  .low .rows .row, .low .more { min-height: 1.85em; max-height: none; }
-  .low .tick { gap: .4em; }
-  .low .flow { display: flex; flex-wrap: wrap; align-content: space-evenly; gap: 0 1.1em; }
-  .low .flow .row { max-width: 100%; }
-  .low .flat .text { display: flex; align-items: baseline; gap: .4em; }
-  .low .flat .title { min-width: 0; }
-  .low .flat .note { flex: none; white-space: nowrap; }
-  .low .more { width: auto; font-size: 1em; }
-  .low .say { width: 100%; }
-  /* Smaller letters don't make chores harder to press with a finger: --less is how much smaller they are. */
-  @media (pointer: coarse) {
-    .tile .row { min-height: max(2.5em, min(32px, 2.5em / var(--less, 1))); }
-    .tile .more { min-height: max(2em, min(32px, 2em / var(--less, 1))); }
-    .low .rows .row, .low .more { min-height: max(1.85em, min(32px, 1.85em / var(--less, 1))); }
-    .tile .by { min-width: min(32px, 2em / var(--less, 1)); justify-items: end; }
-    .say .main { min-height: max(2.6em, min(32px, 2.6em / var(--less, 1))); }
-  }
-
-  /* The tile on a day without chores: what's coming, with no circles to tick */
-  .soon { flex: 1; min-width: 0; min-height: 0; overflow: clip; overflow-clip-margin: .15em; display: grid; align-content: start; gap: .5em 1.8em; }
-  .due { min-width: 0; }
-  h3, .head .aim { margin: 0; padding: .1em 0 .25em; font: 700 1.15em/1.2 var(--font-display); color: var(--accent); display: flex; align-items: baseline; gap: .5em; white-space: nowrap; overflow: hidden; }
-  .due small, .aim small { flex: none; font: 400 .74em var(--font); color: var(--dim); }
-  .cols { display: grid; gap: 0 1.4em; align-items: start; }
-  .cols > * { min-width: 0; }
-  .item, .who { min-height: 1.6em; margin-block: calc(var(--air, 0em) / 2); display: flex; align-items: center; gap: .55em; line-height: 1.15; }
-  .item .title { font-weight: 500; }
-  .item .note { white-space: normal; }
-  .who { min-height: 1.9em; font-weight: 700; }
-  .who span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .snug .head { min-height: 1.6em; }
-  .part { display: inline-block; max-width: 100%; margin-right: .15em; }
-  .rest { color: var(--dim); }
-  .any { flex: none; width: 1.5em; height: 1.5em; color: var(--dim); display: grid; place-items: center; }
-  .any svg { font-size: 1.3em; stroke-width: 2; }
-  .single { display: flex; align-items: center; gap: .7em; min-width: 0; }
-  .single.tall { flex-direction: column; align-items: start; gap: .35em; }
-  .single > :first-child:not(.text) { font-size: 1.6em; }
-  .single.tall > :first-child:not(.text) { font-size: 1.3em; }
-  .single.tall .text { width: 100%; flex: none; }
-  .single .what { font-size: max(.5em, var(--note)); color: var(--dim); display: block; line-height: 1.25; }
-  .single b.what { font: 700 max(.62em, var(--note) * 1.15)/1.3 var(--font-display); color: var(--accent); }
-  .soon:has(.single) { align-content: center; }
-  /* In a wide and low tile the headings go next to the chores, which leaves them the whole height. */
-  .side { flex-direction: row; gap: 1.6em; }
-  .side .head { width: 8.6em; max-width: none; align-self: stretch; flex-direction: column; align-items: start; justify-content: start; gap: .5em; padding: .3em 0; white-space: normal; }
-  .side .head .aim { font-size: 1.7em; flex-direction: column; gap: 0; padding: 0; }
-  .side .head .aim small { font-size: .55em; }
-  .low.side .head { width: 7em; justify-content: center; }
-  /* Or all on one line. */
-  .low.inline { flex-direction: column; gap: 0; }
-  .low.inline .head { width: 100%; max-width: none; min-height: 1.4em; justify-content: start; align-items: baseline; gap: 1em; white-space: nowrap; }
-  .low.inline .head > * { flex: none; }
-  .low.inline .head .aim { padding: 0; }
-  .low.inline .head .rest { margin-left: auto; }
-  .low.inline .soon { align-content: space-evenly; }
-  .low.inline .item { min-height: 1.3em; gap: .45em; }
-  .low.inline .item > :first-child:not(.text) { font-size: .85em; }
+  @media (pointer: coarse) { .say .main { min-height: max(2.6em, 32px); } }
 
   /* The page */
   .page { height: 100%; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); container-type: inline-size; }
@@ -222,9 +155,6 @@ const css = `
     .page { font-size: max(1em, 16px); }
     .page button, .page input { min-height: 44px; }
     .page .names span { font-size: 13px; }
-    .tile .row, .tile .more, .tile .head { min-height: max(2.5em, 32px); }
-    .low .rows .row, .low .more { min-height: max(1.85em, 32px); }
-    .low .head { min-height: 0; }
     .step button { min-width: 44px; }
   }
 `;
@@ -275,10 +205,10 @@ const when = (day, today) => {
   return n === 0 ? "today" : n === 1 ? "tomorrow" : n > 1 && n < 7 ? says(day, LONG) : says(day, SHORT);
 };
 
-// ---- What's coming, for a day without chores
+// ---- What's coming
 
-/** The next days with chores. A server half from before 1.2 only says what the very next chore is. */
-export const comingUp = (state) => state.coming ?? (state.next ? [{ day: state.next.day, chores: [{ title: state.next.title, turn: state.next.turn }] }] : []);
+/** The coming days with chores. A server half from before 1.4 says it only for a day with nothing on it, and before 1.2 only what the very next chore is. */
+export const comingUp = (state) => state.coming ?? (state.next && !state.rows?.length ? [{ day: state.next.day, chores: [{ title: state.next.title, turn: state.next.turn }] }] : []);
 /** A day as a heading: "Tomorrow", "Thursday" or "Sat 30 Jan". */
 export const heading = (day, today) => when(day, today).replace(/^./, (c) => c.toUpperCase());
 /** "any day until Sunday", with the date when that's more than a week after the day it's under. */
@@ -288,44 +218,273 @@ export function byPerson(chores, people) {
   const known = people.map((p) => p.id);
   return [...known, null].map((who) => ({ who, chores: chores.filter((c) => (known.includes(c.turn) ? c.turn : null) === who) })).filter((g) => g.chores.length);
 }
-/** What fits in so many rows. The last row says how many more there are, so it's never "and 1 more" where that one would fit. */
-export const shorten = (list, room) => (list.length <= room ? { shown: list, more: 0 } : { shown: list.slice(0, room - 1), more: list.length - room + 1 });
-/** One of each person's in turn, so nobody is missing when there's only room for a few. */
-export const fairly = (groups) => {
-  const all = [];
-  for (let i = 0; groups.some((g) => i < g.chores.length); i++) all.push(...groups.flatMap((g) => g.chores[i] ?? []));
-  return all;
+/**
+ * What's coming as groups with a heading: the days, and then what comes nearly every day, once, under how often that is. `more` is how
+ * many there are that the server half left out.
+ */
+export function groupsOf(soon, today, people) {
+  const inOrder = (chores) => byPerson(chores, people).flatMap((g) => g.chores);
+  const days = soon.map(({ day, chores, more = 0 }) => ({ name: heading(day, today), day, chores: inOrder(chores.filter((c) => !c.often && !c.again)), more }));
+  const often = Map.groupBy(soon.flatMap((d) => d.chores.filter((c) => c.often)), (c) => c.often.how);
+  return [...days.filter((d) => d.chores.length || d.more), ...[...often].map(([name, chores]) => ({ name, often: true, chores: inOrder(chores), more: 0 }))];
+}
+/**
+ * The first `n` chores of those groups, or null when that would stop in the middle of a day that isn't the first: a day is there whole
+ * or not at all. In the first one the last row says how many more there are, so it's never "and 1 more" where that one would fit.
+ */
+export function firstOf(groups, n) {
+  const shown = [];
+  for (const [i, g] of groups.entries()) {
+    if (n >= g.chores.length) shown.push(g);
+    else if (!i && n > 0) return n > g.chores.length - 2 + !!g.more ? null : [{ ...g, chores: g.chores.slice(0, n), more: g.more + g.chores.length - n }];
+    else return n ? null : shown;
+    n -= g.chores.length;
+  }
+  return shown;
+}
+
+// ---- How a list fits its tile ------------------------------------------------------------------------------------------
+// The same in Chores, Groceries and Notes, so that they look like a family next to each other: change it in all three.
+// The letters are as small as is easy to read from a few metres, and a list takes the columns it needs to be there whole.
+// Only when there's nothing more to tell do they grow.
+
+/** The sizes of letters, in em. An em is 0.3 of a cell. */
+export const STEPS = [3.2, 2.5, 2, 1.6, 1.3, 1.15, 1, 0.9, 0.75];
+/** The largest letters for so many things. Long lists stay calm. */
+export const largest = (count) => (count < 2 ? 3.2 : count < 4 ? 2 : count < 7 ? 1.6 : 1.3);
+/** What's in the tile, in em: the room around it, the heading, the space between columns, and a group's heading and small words next to the letters. */
+const PAD = { x: 0.7, y: 0.36 }, GAP = 1.2, HEAD = 0.86, SMALL = 0.83, LINE = 1.2;
+
+let ruler;
+const widths = new Map(); // forgotten when a font arrives
+/** How wide each word is, in em, in the letters of `style`. */
+function wordsOf(text, { fontFamily, letterSpacing = "0", fontSize = "1" }, weight) {
+  const key = [weight, fontFamily, letterSpacing, fontSize, text].join("\n");
+  if (widths.has(key)) return widths.get(key);
+  ruler ??= document.createElement("canvas").getContext("2d");
+  ruler.font = `${weight} 100px ${fontFamily}`;
+  const apart = (parseFloat(letterSpacing) || 0) / parseFloat(fontSize);
+  const wide = (word) => ruler.measureText(word).width / 100 + word.length * apart;
+  const words = { space: wide(" "), words: text.split(/\s+/).map((word) => ({ wide: wide(word), long: word.length > 17 })) };
+  if (widths.size > 2000) widths.clear();
+  widths.set(key, words);
+  return words;
+}
+
+/** How wide words are on one line, in em. */
+const wideOf = ({ words, space }) => words.reduce((x, w, i) => x + w.wide + (i ? space : 0), 0);
+
+/** How many lines words take in a width, and whether an ordinary one had to be broken in two. */
+export function linesOf({ words, space }, width) {
+  let lines = 1, x = 0, broken = false;
+  for (const { wide, long } of words) {
+    if (x && x + space + wide > width) { lines++; x = 0; }
+    if (wide > width) {
+      const more = Math.ceil(wide / width) - 1;
+      lines += more;
+      x = wide - more * width;
+      broken ||= !long;
+    } else x += (x && space) + wide;
+  }
+  return { lines, broken };
+}
+
+/** Puts blocks under each other, in `count` columns at most. A heading stays with what's under it, and with `keep` a short group stays whole. */
+function fill(blocks, height, count, keep) {
+  const cols = [[]];
+  let y = 0;
+  for (const [i, b] of blocks.entries()) {
+    let ahead = 0;
+    if (b.head) {
+      const end = blocks.findIndex((x, j) => j > i && x.head), group = blocks.slice(i + 1, end < 0 ? undefined : end).map((x) => x.high);
+      const all = group.reduce((x, y) => x + y, 0);
+      ahead = keep && group.length < 7 && b.high + all <= height ? all : group[0] ?? 0;
+    }
+    if (cols.at(-1).length && y + b.lead + b.high + ahead > height) {
+      if (cols.length === count) return null;
+      cols.push([]);
+      y = 0;
+    }
+    y += b.high + (cols.at(-1).length ? b.lead : 0);
+    if (y + (b.head ? ahead : 0) > height) return null;
+    cols.at(-1).push(b);
+  }
+  return cols;
+}
+const highOf = (col) => col.reduce((y, b, i) => y + b.high + (i ? b.lead : 0), 0);
+
+/**
+ * One way to lay blocks out, or null when they don't fit. A block is words with `side`, the room next to them, and `small`, how wide the
+ * line of small words under them is, if there is one. Columns are equally wide, or as wide as what's in them. `cut` is after how many lines
+ * words stop, and `most` is how many they may have before this isn't the way.
+ */
+function way(blocks, { width, height, letters, least }, { count, even, keep, most = Infinity, cut = Infinity }) {
+  const gap = GAP * letters, each = (width - gap * (count - 1)) / count;
+  const rows = [];
+  let broken = false, short = false, long = false;
+  const sized = blocks.map((b) => {
+    const size = letters * (b.head ? HEAD : 1);
+    const found = even ? linesOf(b, each / size - b.side - 0.05) : { lines: 1 }, lines = Math.min(found.lines, cut);
+    if (!b.head) rows.push(lines);
+    broken ||= found.broken;
+    short ||= found.lines > cut;
+    long ||= found.lines > (b.head ? Math.max(most, 2) : most);
+    const high = b.head ? size * (lines * 1.25 + 0.15) : Math.max(b.flat ? 0 : least, size * (lines * LINE + (b.small ? SMALL * LINE : 0) + 0.3));
+    return { ...b, high, lead: b.head ? size * 0.5 : 0, size };
+  });
+  let cols = !long && fill(sized, height, count, keep);
+  if (!cols) return null;
+  // As high as each other, rather than one full and the next nearly empty.
+  for (let [low, high] = [0, height]; high - low > 1;) {
+    const half = (low + high) / 2, found = fill(sized, half, count, keep);
+    if (found) [cols, high] = [found, half];
+    else low = half;
+  }
+  let wide = cols.map(() => each);
+  if (!even) {
+    const natural = (b) => b.size * (b.side + 0.1 + Math.max(wideOf(b), (b.small || 0) * SMALL));
+    wide = cols.map((col) => Math.max(...col.map(natural)));
+    const left = width - gap * (cols.length - 1) - wide.reduce((a, b) => a + b, 0);
+    if (left < 0) return null;
+    wide = wide.map((w) => w + left / cols.length);
+  }
+  return { cols, widths: wide, lines: rows, broken, cut: short, stop: short ? cut : 0, letters, high: Math.max(...cols.map(highOf)), air: airOf(cols, height) };
+}
+/** What's left over goes between the rows, but not so much that they stop being a list. */
+const airOf = (cols, height) => Math.max(0, Math.min(...cols.map((col) => { const rows = col.filter((b) => !b.head); return Math.min((height - highOf(col)) / rows.length, rows[0].high * 0.8); })));
+
+/**
+ * The best way to lay out a list in a room, which has a `width`, `height`, its `letters` and the `least` height of a row. `variants` are
+ * what a row can have, best first: each gives the blocks for its first `n` rows, or null when it can't stop there. It looks for one where
+ * everything's there and whole, in `whole` lines at most, then with long words cut short, and then for the one that shows the most.
+ */
+export function arrange({ total, variants, whole = [1, 2, 3], cut = [3, 2], columns = 1, narrow = 6.2, sparse = variants.slice(-1) }, room) {
+  const gap = GAP * room.letters, most = Math.max(1, Math.min(6, total, Math.floor((room.width + gap) / (room.letters * narrow + gap))));
+  const counts = Array.from({ length: most }, (_, i) => i + 1).sort((a, b) => (a < columns) - (b < columns) || (a < columns ? b - a : a - b));
+  const ways = (one) => counts.flatMap((count) => (one && count > 1 ? [{ count, even: true }, { count, even: false }] : [{ count, even: true }]));
+  const found = (blocks, v, how) => {
+    for (const keep of blocks.some((b) => b.head) ? [true, false] : [false]) {
+      const layout = way(blocks, room, { ...how, keep });
+      if (layout && !(layout.broken && how.count > 1)) return { ...layout, way: v, variant: variants.indexOf(v), shown: total, total, whole: !layout.cut };
+    }
+  };
+  for (const strict of [true, false]) for (const lines of whole) for (const v of variants) {
+    const blocks = v(total);
+    if (blocks) for (const how of ways(lines === 1)) {
+      const layout = found(blocks, v, { ...how, most: lines });
+      if (layout && !(strict && layout.broken)) return layout;
+    }
+  }
+  for (const lines of cut) for (const v of variants) {
+    const blocks = v(total);
+    if (blocks) for (const how of ways(false)) { const layout = found(blocks, v, { ...how, cut: lines }); if (layout) return layout; }
+  }
+  let best = null;
+  // Each on one line is easier to read, so more lines only when that shows a good deal more.
+  for (const lines of [1, ...cut.slice(-2)]) for (const v of sparse) for (const how of ways(lines === 1)) {
+    for (let n = Math.min(total - 1, Math.floor(room.height / (room.letters * 1.4) + 1) * how.count); n > (best?.shown ?? 0) * (lines > 1 && best?.one ? 1.3 : 1); n--) {
+      const blocks = v(n), layout = blocks && found(blocks, v, { ...how, ...(lines === 1 ? { most: 1 } : { cut: lines }) });
+      if (layout) { best = { ...layout, shown: n, whole: false, one: lines === 1 }; break; }
+    }
+  }
+  return best;
+}
+
+/** Whether a layout has all that another has: as many rows, as much about each, and still on one line what was on one. One thing by itself may take three. */
+export const asGood = (a, b) => !!a && a.shown >= b.shown && a.variant <= b.variant && a.whole >= b.whole && !(a.broken && !b.broken) && a.lines.every((n, i) => n <= (b.lines[i] > 1 || a.total < 2 ? Math.max(3, b.lines[i] + 1) : 1));
+/** The layout with the largest letters that still has everything small ones have. `look` gives the one for a size. */
+export function grow(look, most) {
+  const small = STEPS.at(-1), least = look(small);
+  if (least?.whole) for (const step of STEPS) if (step <= most) { const layout = look(step); if (asGood(layout, least)) return { ...layout, step }; }
+  return least && { ...least, step: small };
+}
+/**
+ * The layout for someone who wants letters `text` as large, 1 being the usual size. `look` gives one with everything that much larger. Smaller is
+ * exactly as asked, and what comes free is for more rows. Larger shows fewer rows first, down to a third, and then stops growing.
+ */
+export function zoomed(text, usual, look) {
+  let percent = Math.round(text * 100);
+  if (percent === 100 || !usual) return usual;
+  for (; percent > 100; percent -= 5) {
+    const layout = look(percent / 100);
+    if (layout && layout.shown >= Math.max(Math.min(usual.shown, 2), usual.shown / 3) && !(layout.broken && !usual.broken) && !(layout.cut && !usual.cut)) return layout;
+  }
+  return percent === 100 ? usual : look(percent / 100) ?? usual;
+}
+
+/** The size of everything in a tile, in pixels, with letters `zoom` as large as usual. */
+export function measure({ cols, rows, cell }, box, zoom = 1, finger = matchMedia("(pointer: coarse)").matches) {
+  const em = 0.3 * cell * zoom, low = rows < 3, high = Math.min(cols, rows);
+  const row = Math.max(0.49 * cell * Math.min(1, zoom), finger ? 32 : 0), small = finger ? Math.max(13, Math.min(cell > 75 ? 13 : 15, 0.25 * cell)) : 0, title = Math.max(em * (high < 6 ? 0.95 : 1.15), small), head = Math.max(row, title * 1.25);
+  const pad = { x: em * PAD.x * Math.min(1, cols / 5), y: em * PAD.y };
+  const width = (box.clientWidth || (cols - 0.14) * cell) - 2 * pad.x, height = (box.clientHeight || (rows - 0.14) * cell) - 2 * pad.y;
+  return {
+    em, row, low, head, pad,
+    /** For the styles below. */
+    vars: { "--em": `${em}px`, "--row": `${row}px`, "--title": `${title}px`, "--least": `${small * 0.85}px`, "--head": `${head}px`, "--x": `${pad.x}px`, "--y": `${pad.y}px` },
+    /** On a phone the smallest letters stay readable. */
+    letters: (step) => Math.max(step * em, small),
+    width, height, /** Under the heading. */ body: height - head - 0.1 * em,
+  };
+}
+/** The columns of a layout, as an element. `draw` gives the one for a block. */
+function columnsOf({ cols, widths, letters, air, stop, total }, draw, tag = "div") {
+  const list = document.createElement("div");
+  list.className = total < 4 ? "columns few" : "columns";
+  list.style.fontSize = `${letters}px`;
+  list.style.gridTemplateColumns = widths.map((w) => `${Math.floor(w)}px`).join(" ");
+  list.style.setProperty("--air", `${air}px`);
+  list.style.setProperty("--lines", stop || 99);
+  for (const col of cols) {
+    const e = document.createElement(tag);
+    e.className = "col";
+    e.append(...col.map(draw));
+    list.append(e);
+  }
+  return list;
+}
+const over = (e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1;
+/** Whether a heading ends in dots: less than a pixel too wide is enough for that. */
+const dotted = (e) => {
+  const range = document.createRange();
+  range.selectNodeContents(e);
+  return range.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.02;
 };
+/** How that looks. What `way` counts with is what it is here. */
+const TILE = `
+  .tile { font-size: var(--em); height: 100%; box-sizing: border-box; overflow: hidden; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); cursor: pointer; }
+  .tile.beside { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .tile.below { grid-template-rows: auto minmax(0, 1fr); }
+  .part { min-width: 0; min-height: 0; box-sizing: border-box; padding: var(--y) var(--x); display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; }
+  .extra { background: color-mix(in srgb, var(--field) 55%, transparent); } .beside .extra { box-shadow: inset 1px 0 var(--line); } .below .extra { box-shadow: inset 0 1px var(--line); }
+  .head { height: var(--head); margin-bottom: .1em; min-width: 0; display: flex; align-items: center; gap: .5em; white-space: nowrap; }
+  .head .title { min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; font: 700 var(--title)/1.25 var(--font-display); }
+  .head .count, .head .more { flex: none; font-size: max(.72em, var(--title) * .68, var(--least)); color: var(--dim); } .head .more, .head .right { margin-left: auto; }
+  .columns { display: grid; column-gap: 1.2em; align-items: start; align-content: start; min-width: 0; min-height: 0; overflow: hidden; }
+  .part:only-of-type .few { align-content: center; }
+  .col { min-width: 0; }
+  .item { display: flex; align-items: center; box-sizing: border-box; width: 100%; min-height: calc(var(--row) + var(--air)); }
+  .text { padding: calc(.15em + var(--air) / 2) 0; }
+  .item.flat { min-height: 0; }
+  .group { margin: .5em 0 0; padding-bottom: .15em; font: 700 .86em/1.25 var(--font); color: var(--accent); overflow-wrap: anywhere; } .col > .group:first-child { margin-top: 0; }
+  .text { flex: 1; min-width: 0; }
+  .words { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); overflow: hidden; overflow-wrap: anywhere; line-height: 1.2; font-weight: 500; }
+  .small { display: block; font-size: .83em; line-height: 1.2; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mark { flex: none; width: 1.25em; margin-right: .5em; display: grid; place-items: center; }
+  .whose { flex: none; margin-left: .45em; display: grid; } .mark .ff-face, .whose .ff-face { font-size: .833em; } .tile .ff-face > * { font-size: .95em; }
+  .tile.low .part { grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto; column-gap: .5em; align-items: center; }
+  .low .side { display: grid; justify-items: center; gap: .2em; color: var(--dim); font-size: max(.6em, var(--least)); line-height: 1.15; text-align: center; width: min-content; }
+`;
+// ---- Until here it's the same in all three -----------------------------------------------------------------------------
 
 /** The chore someone is making or changing. Outside mount, because a view is drawn again when its size changes. */
 let draft = null;
 /** What the tile asked for when it opened the page, so it's only done once. */
 let answered = null;
 
-/**
- * What to show for someone who wants the letters at `text`, 1 being the usual size: this is where that's decided.
- * `find(by, scale, usual)` gives a layout in letters that much larger, or null: with the largest `scale` that fits when it gets none,
- * and else with that one and like the `usual` layout. Smaller letters are as much smaller as someone asks, and what comes free is for
- * more chores. Larger ones show fewer first, as long as that's still `enough`, and are otherwise as large as they can be.
- * `readable(scale)` is how much smaller letters of that scale can get.
- */
-export function sized(text, find, enough, readable = () => 0) {
-  const usual = find(1), good = (found) => found && !found.poor && enough(found, usual);
-  if (text < 1) {
-    const by = Math.max(text, Math.min(1, readable(usual?.scale))), found = find(by, usual?.scale ?? 1, usual);
-    return good(found) ? found : usual && { ...usual, letters: by };
-  }
-  for (let tenths = Math.round(text * 10); usual && tenths > 10; tenths--) {
-    const found = find(tenths / 10, usual.scale, usual);
-    if (good(found)) return found;
-  }
-  return usual;
-}
-
 export function mount(el, frame) {
   const full = frame.view === "page";
   const root = make("div", full ? "page" : "tile");
-  el.innerHTML = `<style>${css}</style>`;
+  el.innerHTML = `<style>${css}${full ? "" : TILE}</style>`;
   el.append(root);
 
   let state = null, sent = []; // today's chores in the order they were sent
@@ -435,7 +594,7 @@ export function mount(el, frame) {
   const correct = (tick) => credit(tick, Object.assign(() => frame.pick("Who did it?"), { optional: true }));
 
   const noteOf = (row) => (row.late ? `${days(row.late)} late` : row.waits ? `any day until ${says(row.last, LONG)}` : "");
-  /** One of today's chores. With little room there's one circle: a face to do, and a tick when it's done. */
+  /** One of today's chores. With little room, `narrow`, there's one circle: a face to do, and a tick when it's done. */
   function drawRow(row, narrow) {
     const done = isDone(row), wrong = problems.get(row.chore);
     // Once it's done, how late it was doesn't matter. It stays for a moment, so nothing jumps under a finger.
@@ -444,9 +603,9 @@ export function mount(el, frame) {
     const circle = make("span", "box", check());
     const e = make("div", `row${done ? " done" : ""}${row.late ? " late" : ""}`);
     const tick = button("tick", () => tap(row),
-      narrow && turn ? make("span", "turn", turn) : circle,
-      make("span", "text", make("span", "title", row.title), note && make("span", wrong ? "note bad" : "note", note)),
-      !narrow && turn);
+      full ? circle : make("span", "mark", narrow && turn ? turn : circle),
+      make("span", "text", make("span", full ? "title" : "title words", row.title), note && make("span", wrong ? "note bad" : "note", note)),
+      !narrow && turn && (full ? turn : make("span", "whose", turn)));
     tick.setAttribute("aria-pressed", done);
     tick.setAttribute("aria-label", [row.title, note, !done && faces() && nameOf(row.turn) && `${nameOf(row.turn)}'s turn`].filter(Boolean).join(", "));
     tick.dataset.key = `tick ${keyOf(row)}`;
@@ -471,55 +630,44 @@ export function mount(el, frame) {
   }
 
   // ---- The tile
-  const low = frame.rows <= 3 && frame.cols >= 4 && frame.cols >= frame.rows * 1.6;
-  const small = !low && (frame.cols < 3 || frame.rows < 3), narrow = frame.cols < 6;
+  const low = frame.rows < 3 && frame.cols > 3, small = !low && (frame.cols < 3 || frame.rows < 3), narrow = frame.cols < 6;
+  /** How large someone wants the letters. */
+  const text = frame.text ?? 1;
   let fitted = null;
 
-  // How large someone wants the letters, and how large they are in what's being tried or shown. All scales below are without it.
-  const text = frame.text ?? 1;
-  let letters = 1, from = 0, to = Infinity;
-  const size = (scale, by = letters) => {
-    root.style.fontSize = text === 1 ? `${scale}em` : `${scale * by * 0.3 * frame.cell}px`; // `text` is in the em outside
-    root.style.setProperty("--less", Math.min(by, 1));
-  };
-  /** The layout `find` gives for the size of letters someone wants. */
-  const forText = (find, enough) => sized(text, (by, scale, usual) => {
-    [letters, from, to] = scale ? [by, scale, scale] : [by, 0, Infinity];
-    const found = find(usual);
-    return found && { ...found, letters: by };
-  }, enough, (scale) => (touch() ? 13 / (frame.cell * 0.3 * (scale ?? leastScale())) : 0));
-  /** Enough of the chores that are usually there: more than one, and a third of them. */
-  const enoughOf = (n, usual) => n >= Math.max(Math.min(usual, 2), usual / 3);
+  const faceOf = (id) => face(id) ?? make("span", "any", drawing(ANYONE));
+  const chores = (n) => `${n} ${n === 1 ? "chore" : "chores"}`;
 
-  const SCALES = [4, 3.6, 3.2, 2.8, 2.4, 2, 1.8, 1.6, 1.45, 1.3, 1.15, 1];
-  const scales = (most) => { const least = leastScale(); return SCALES.filter((s) => s > least && s <= Math.min(most, to)).concat(least); };
   /** A few words, as large as the tile has room for, next to each other or below each other. */
   function say(...inside) {
     const box = make("div", "say", ...inside), wide = frame.rows <= 3 && frame.cols > frame.rows, long = frame.rows > frame.cols * 2.6;
+    root.className = "tile";
     root.replaceChildren(box);
     const p = box.querySelector("p"), tally = box.querySelector(".tally"), all = inside.flat().filter(Boolean);
     const brief = p?.textContent.includes(",") ? make("p", "", p.textContent.split(",")[0]) : p;
     /** On a phone the letters can't get as small as the tile: then the first words matter most, so with each `less` there are fewer. */
-    const show = ({ scale, across, less, letters: by }) => {
+    const show = ({ size, across, less }) => {
       box.replaceChildren(...all.filter((e) => !(less > 0 && e === tally) && !(less > 3 && e === p)).map((e) => (less > 2 && e === p ? brief : e)));
       box.className = `say${narrow ? " small" : ""}${across ? " across" : ""}${long ? " long" : ""}${less > 1 ? " tight" : ""}`;
-      size(scale, by);
+      box.style.fontSize = `${size}px`;
     };
-    const words = () => [...box.querySelectorAll("b, p, button")].every((e) => !broken(e));
-    const find = () => {
-      for (let less = 0; less < 5; less++) for (const scale of scales(4)) for (const across of wide ? [true, false] : [false]) {
-        show({ scale, across, less });
-        if (box.scrollHeight <= box.clientHeight + 1 && box.scrollWidth <= box.clientWidth + 1 && words()) return { scale, across, less };
+    const em = 0.3 * frame.cell, finger = matchMedia("(pointer: coarse)").matches, least = finger ? Math.max(em * 0.8, 13) : em * 0.8;
+    const words = () => [...box.querySelectorAll("b, p, button")].every((e) => e.scrollWidth <= e.clientWidth + 1);
+    const find = (scales, by) => {
+      for (let less = 0; less < 5; less++) for (const scale of scales) for (const across of wide ? [true, false] : [false]) {
+        const found = { scale, size: Math.max(scale * em * by, Math.min(least, scale * em)), across, less, shown: 1 };
+        show(found);
+        if (!over(box) && words()) return found;
       }
-      return { scale: leastScale(), across: false, less: 4, poor: true };
+      return null;
     };
-    // Larger letters can do without the faces, and without a hint above a button.
-    show(forText(find, (found, usual) => found.less <= Math.max(usual.less, box.querySelector("button") ? 4 : 1)));
+    const usual = find([3.6, 3.2, 2.8, 2.4, 2, 1.8, 1.6, 1.45, 1.3, 1.15, 1, 0.9, 0.8], 1) ?? { size: least, across: false, less: 4 };
+    // Larger letters can do without the faces.
+    show(zoomed(text, usual, (by) => { const found = usual.scale && find([usual.scale], by); return found && found.less <= Math.max(usual.less, 1) ? found : null; }));
   }
   /** How many chores each person has, for a tile that's too narrow for their names. */
   const tally = (groups) => frame.rows > 3 && groups.length > 1 && make("div", "tally", ...groups.map((g) => make("div", "", faceOf(g.who), String(g.chores.length))));
   function paintTile() {
-    root.className = low ? "tile low" : "tile";
     if (!state.chores) {
       if (small && frame.rows < 4) return say(make("b", "", "Add a chore"));
       return say(make("b", "", "No chores yet"), (!narrow || (!small && frame.rows > 5)) && !low && make("p", "", "Who does what, and when? Start with one."), button("main", (e) => { e.stopPropagation(); frame.openFull({ add: true }); }, small ? "Add one" : "Add a chore"));
@@ -534,298 +682,139 @@ export function mount(el, frame) {
     if (frame.rows < 4 && state.rows.every(isDone) && Date.now() > stillUntil) return say(make("span", "check", check()), make("b", "", low && frame.cols > 5 ? cheer() : "All done!"));
     paintList();
   }
-  /** Today's chores, to tick. Gives back whether they could be shown well. */
-  function paintList() {
-    const head = make("button", "head");
-    head.type = "button"; // the tile itself listens, so this is for keyboards
-    const line = headline();
-    head.classList.toggle("cheer", !!must().length && !left());
-    head.append(make("b", "", line ?? "Chores"), ...(line ? [] : [make("span", "", `${left()} to do`)]));
-    // In a low tile the heading takes room from the chores, so not while people are still ticking.
-    if (frame.rows < 4) head.hidden = !line || (low && (frame.cols < 8 || Date.now() < stillUntil));
-    const list = make("div", "rows"), more = make("button", "more");
-    more.type = "button";
-    root.replaceChildren(head, list, more);
 
+  /** The words of a block, for `arrange`. */
+  const words = (title, weight) => wordsOf(title, getComputedStyle(root), weight);
+  /** Today's chores as blocks. With too many, what's done makes room first, and then what can wait. */
+  function todayBlocks() {
+    const order = [...state.rows].sort((a, b) => isDone(a) - isDone(b)).map(keyOf);
+    const of = (compact) => (n) => {
+      const some = new Set(order.slice(0, n)), side = 1.75 + (compact || !faces() ? 0 : 1.7);
+      return state.rows.filter((r) => some.has(keyOf(r))).map((row) => ({ ...words(row.title, 500), side, lead: 0, small: !isDone(row) && noteOf(row) ? wideOf(words(noteOf(row), 600)) : 0, row, compact }));
+    };
+    return { total: state.rows.length, variants: faces() ? [of(false), of(true)] : [of(false)] };
+  }
+  /** What's coming as blocks: a heading for each day, and under it a line for each chore. */
+  function soonBlocks() {
+    const all = groupsOf(comingUp(state), state.today, faces() ? frame.people() : []), total = all.reduce((n, g) => n + g.chores.length, 0);
+    const blocks = (n) => firstOf(all, n)?.flatMap((g) => [
+      { ...words(g.name, 700), head: true, side: 0, text: g.name },
+      ...g.chores.map((chore) => {
+        const others = faces() && g.often ? (chore.often.turns ?? []).filter((id) => id !== chore.turn && nameOf(id)).slice(0, 4) : [];
+        return { ...words(chore.title, 400), side: (faces() ? 1.75 : 0) + (others.length && 0.45 + others.length * 1.4), flat: true, small: chore.last ? wideOf(words(until(chore.last, g.day), 400)) : 0, chore, day: g.day, others };
+      }),
+      ...(g.more ? [{ ...words(`and ${g.more} more`, 400), side: 0, flat: true, text: `and ${g.more} more` }] : []),
+    ]) ?? null;
+    return { total, variants: [blocks], narrow: 10, days: all.filter((g) => !g.often).length };
+  }
+  const drawBlock = (b) => {
+    if (b.row) return drawRow(b.row, b.compact);
+    if (!b.chore) return make(b.head ? "h3" : "div", b.head ? "group" : "item flat rest", b.text);
+    const note = until(b.chore.last, b.day);
+    return make("div", "item flat", faces() && make("span", "mark", faceOf(b.chore.turn)), make("span", "text", make("span", "title words", b.chore.title), note && make("span", "small", note)),
+      b.others.length > 0 && make("span", "whose", ...b.others.map(face)));
+  };
+  const PANEL = 0.9; // the letters of what's coming, next to today's
+
+  /**
+   * Today's chores, and next to them or under them what's coming, where there's room for both. Today goes first: what's coming is only there
+   * when all of today's are, in letters that are as large. Gives back whether they could be shown well.
+   */
+  function paintList() {
     // While people are ticking, everything stays where it is.
     const keys = sent.map(keyOf), still = fitted && Date.now() < stillUntil && fitted.all.length === keys.length && keys.every((k) => fitted.all.includes(k));
     state.rows = still ? [...sent].sort((a, b) => fitted.all.indexOf(keyOf(a)) - fitted.all.indexOf(keyOf(b))) : sent;
-    const draw = low ? arrangeLow : arrange, whole = (layout) => { draw(head, list, more, layout); return good([...list.querySelectorAll(".title")], "uncut"); };
-    if (!still) fitted = forText((usual) => (low ? fitLow : fit)(head, list, more, keys, usual), (found, usual) => found.solo === usual.solo && enoughOf(found.show.length, usual.show.length) && (whole(found) || !whole(usual)));
-    draw(head, list, more, fitted);
-    return !fitted.poor;
+    for (let tight = still ? fitted.tight : 0; tight < 6; tight++) {
+      if (!still) fitted = { all: keys, tight, ...fitToday(1 - tight * 0.02) };
+      drawToday(fitted);
+      if (still || ![...root.querySelectorAll(".columns")].some(over)) break;
+    }
+    return !!fitted.today;
   }
-  /** Side by side: as a grid, or one after the other like words when a grid has no room for them all. */
-  function arrangeLow(head, list, more, { scale, across, even, show, letters: by }) {
-    size(scale, by);
-    const rows = state.rows.filter((r) => show.includes(keyOf(r))), rest = state.rows.filter((r) => !show.includes(keyOf(r))), open = rest.filter((r) => !isDone(r)).length;
-    more.textContent = `and ${open} more`; // what's done isn't worth the room here
-    const all = [...rows.map((r) => drawRow(r, true)), ...(open ? [more] : [])], tall = Math.ceil(all.length / across);
-    list.className = `rows${across ? "" : " flow"}${!across || tall > frame.rows ? " flat" : ""}`;
-    list.style.gridTemplateColumns = `repeat(${across}, ${even ? "minmax(0, 1fr)" : "auto"})`;
-    list.style.gridTemplateRows = `repeat(${tall}, minmax(min-content, 1fr))`;
-    list.style.gridAutoFlow = "column";
-    list.replaceChildren(...all);
-    if (!open) more.remove();
-  }
-  function fitLow(head, list, more, all) {
-    const least = leastScale(), titles = () => [...list.querySelectorAll(".title")];
-    const fits = (layout, titled = "whole") => {
-      arrangeLow(head, list, more, layout);
-      return list.scrollHeight <= list.clientHeight + 1 && list.scrollWidth <= list.clientWidth + 1 && good(titles(), titled);
-    };
-    const oneLine = () => titles().every((t) => t.clientHeight < parseFloat(getComputedStyle(t).fontSize) * 2);
-    /** 0 across is one after the other. */
-    const ways = (n) => [1, 2, 3, 4, 5].filter((across) => across <= n && across <= frame.cols / 2.4).flatMap((across) => [{ across, even: true }, { across, even: false }]).concat({ across: 0 });
-    let big = null;
-    for (const scale of scales(4)) {
-      if (big && scale < big.scale * 0.8) break;
-      for (const way of ways(all.length)) {
-        const layout = { all, scale, show: all, ...way };
-        if (!fits(layout)) continue;
-        if (oneLine()) return layout;
-        big ??= layout;
+  function fitToday(share) {
+    const today = todayBlocks(), soon = soonBlocks(), [wide, tall] = [frame.cols > 7, frame.rows > frame.cols * 1.25];
+    const places = !soon.days || small || low ? [""] : wide && !tall ? ["beside", "below", ""] : ["below", ""];
+    const columns = (width) => (low ? Math.min(today.total, Math.floor(frame.cols / 4)) : width > frame.cell * 7.5 && today.total > 3 ? 2 : 1);
+    /** What fits in letters of `a` for today and `b` for what's coming. */
+    const look = (place, a, b, zoom = 1) => {
+      const m = measure(frame, root, zoom), letters = m.letters(a), half = place === "beside" ? (m.width + 2 * m.pad.x) / 2 - 2 * m.pad.x : m.width;
+      const room = { width: half * share, height: (low ? m.height : m.body) * share, letters, least: m.row };
+      let list = arrange({ ...today, columns: columns(half) }, room);
+      // Nothing above it to say how many more there are, so that goes next to it.
+      if (low && !list?.whole) list = arrange({ ...today, columns: columns(half) }, { ...room, width: room.width - 2.6 * m.em });
+      if (!place) return list && { ...list, m, place, today: list, a, b };
+      const small = m.letters(b) * PANEL;
+      let height, after;
+      // Under it there's only room with enough columns above it.
+      for (const count of place === "below" ? [columns(half), columns(half) + 1] : [0]) {
+        if (count > columns(half)) list = arrange({ ...today, columns: count }, room);
+        if (!list?.whole) return null;
+        height = place === "beside" ? m.body : m.body - list.high - 0.1 * m.em - m.head - 2 * m.pad.y;
+        after = height > small * 3 && arrange(soon, { width: half * share, height: height * share, letters: small, least: 0 });
+        if (after) break;
       }
+      if (!after) return null;
+      if (place === "below") { // what's left over goes to both
+        list = { ...list, air: Math.min(list.air, (height - after.high) / 2 / Math.max(...list.cols.map((c) => c.length))) };
+        after.air /= 2;
+      }
+      return { ...list, m, place, today: list, soon: after, a, b };
+    };
+    const least = STEPS.at(-1), cap = largest(today.total), better = (x, y) => asGood(x, y) && (!y.soon || asGood(x.soon, y.soon));
+    let usual = null;
+    for (const place of places) {
+      usual = look(place, least, least);
+      if (!usual) continue;
+      if (!usual.whole) break;
+      // The same letters for both, and then a little larger for what there is to do, as long as neither loses anything.
+      const first = usual, steps = STEPS.toReversed().filter((step) => step <= (place === "beside" ? 2 : 3.2)), both = place ? steps.filter((step) => step <= 1.3) : [];
+      for (const step of both) { const larger = look(place, Math.min(step, cap), step); if (better(larger, first)) usual = larger; }
+      const from = usual;
+      for (const step of steps) if (step > from.a && step <= cap && (!place || step <= from.b * 1.35)) { const larger = look(place, step, from.b); if (better(larger, first)) usual = larger; }
+      break;
     }
-    if (big) return big;
-    // Too many. What's done makes room first, then what can wait. Better a few whole ones than all of them cut, but not only one or two.
-    const order = [...state.rows].sort((a, b) => isDone(a) - isDone(b)).map(keyOf);
-    for (const titled of ["whole", "any"]) for (let n = all.length - (titled === "whole" ? 1 : 0); n >= (titled === "whole" ? Math.min(frame.cols < 8 ? 2 : 4, all.length / 2) : 1); n--) for (const way of ways(n + 1).reverse()) {
-      const layout = { all, scale: least, show: order.slice(0, n), ...way };
-      if (fits(layout, titled)) return layout;
-    }
-    return { all, scale: least, show: order.slice(0, 1), across: 1, even: true, poor: true };
+    return zoomed(text, usual, (zoom) => look(usual.place, usual.a, usual.b, zoom) ?? look("", usual.a, usual.b, zoom)) ?? { m: measure(frame, root), place: "" };
   }
-  function arrange(head, list, more, { scale, across, show, solo = "", lines = 2, letters: by }) {
-    size(scale, by);
-    root.style.setProperty("--calm", Math.min(1, 2 / scale)); // very large letters are for the chores, not for the heading
-    list.style.setProperty("--lines", lines);
-    list.className = `rows ${solo}${lines > 2 ? " wordy" : ""}`;
-    if (solo && frame.rows > 3) head.hidden = false;
-    const words = head.querySelector("b"), long = headline();
-    if (long) words.textContent = long;
-    if (long && words.scrollWidth > words.clientWidth + 1) words.textContent = must().length ? "All done!" : "All clear";
-    const rows = state.rows.filter((r) => show.includes(keyOf(r)));
-    const tall = Math.ceil(rows.length / across);
-    list.style.gridTemplateColumns = `repeat(${across}, minmax(0, 1fr))`;
-    list.style.gridTemplateRows = across > 1 ? `repeat(${tall}, minmax(min-content, 1fr))` : "";
-    list.style.gridAutoFlow = across > 1 ? "column" : "";
-    list.replaceChildren(...rows.map((r) => drawRow(r, narrow)));
-    const rest = state.rows.filter((r) => !show.includes(keyOf(r))), open = rest.filter((r) => !isDone(r)).length;
-    // In a low tile it goes in the heading, which leaves room for another chore. What's done isn't worth saying there.
-    const said = !rest.length ? "" : open ? `and ${open} more` : `and ${rest.length} done`, count = head.querySelector("span");
-    const above = frame.rows < 5 && !head.hidden && count;
-    more.textContent = above ? "" : said;
-    more.hidden = !more.textContent;
-    if (count) count.textContent = above && open ? (narrow ? `+${open}` : said) : `${left()} to do`;
+  function drawToday({ m, place, today, soon }) {
+    root.className = `tile ${place}${m.low ? " low" : ""}`;
+    for (const [name, value] of Object.entries(m.vars)) root.style.setProperty(name, value);
+    const main = make("div", "part"), line = headline(), head = make("button", "head"), rows = today?.cols.flat().map((b) => keyOf(b.row)) ?? [];
+    const open = state.rows.filter((r) => !rows.includes(keyOf(r)) && !isDone(r)).length, count = make("span", "count right", open ? `and ${open} more` : `${left()} to do`), title = make("b", "title", line ?? (soon ? "Today" : "Chores"));
+    head.classList.toggle("cheer", !!must().length && !left());
+    head.append(title, ...(line && !open ? [] : [count]));
+    // The chores may have been ticked since this was laid out, so each is drawn as it is now.
+    const now = new Map(state.rows.map((r) => [keyOf(r), r]));
+    main.append(...(m.low ? [] : [head]), ...(today ? [columnsOf(today, (b) => drawRow(now.get(keyOf(b.row)) ?? b.row, b.compact))] : []));
+    if (m.low && open) main.append(make("span", "side", `${open} more`));
+    root.replaceChildren(main);
+    if (soon) root.append(make("div", "part extra soon", make("div", "head", make("b", "title", "Coming up")), columnsOf(soon, drawBlock)));
     // With large letters in a narrow tile there's no room for both, or for either.
-    if (count && !(above && open) && words.scrollWidth > words.clientWidth + 1) count.textContent = "";
-    if (solo && frame.rows > 3) head.hidden = words.scrollWidth > words.clientWidth + 1;
-  }
-  /** The smallest letters. On a phone a cell is tiny, and so is an em. */
-  const leastScale = () => Math.max(from, touch() ? Math.max(1, 13 / (frame.cell * 0.3)) : 1);
-  const touch = () => matchMedia("(pointer: coarse)").matches;
-  /** As big as it goes, for reading across a room: large letters for a few chores, smaller for many. */
-  function fit(head, list, more, all, usual) {
-    const least = leastScale(), titles = () => [...list.querySelectorAll(".title")];
-    const fits = (layout, titled = "whole") => {
-      arrange(head, list, more, layout);
-      return list.scrollHeight <= list.clientHeight + 1 && good(titles(), titled);
-    };
-    const oneLine = () => titles().every((t) => t.clientHeight < parseFloat(getComputedStyle(t).fontSize) * 2);
-    // Every title whole, on one line unless two lines make the letters a good deal larger.
-    const largest = (ways, most) => {
-      let big = null;
-      for (const scale of scales(most)) {
-        if (big && scale < big.scale * 0.8) break;
-        for (const way of ways) {
-          const layout = { all, scale, show: all, ...way };
-          if (!fits(layout)) continue;
-          if (oneLine()) return layout;
-          big ??= layout;
-        }
-      }
-      return big;
-    };
-    if (all.length === 1) {
-      const solo = largest(["solo", "solo tall"].filter((way) => !usual?.solo || way === usual.solo).map((solo) => ({ across: 1, solo })), 4);
-      if (solo) return solo;
-    }
-    const found = largest(frame.cols >= 10 && all.length > 2 ? [{ across: 1 }, { across: 2 }] : [{ across: 1 }], all.length < 5 ? 2.8 : 2)
-      // Then next to each other in as many columns as there's room for, with more lines for long titles, or with those cut.
-      ?? largest([2, 3].filter((n) => frame.cols >= n * 4).map((across) => ({ across, lines: 4 })), 1.45);
-    if (found) return found;
-    for (const [lines, titled] of [[5, "whole"], [6, "uncut"], [2, "any"]]) {
-      const layout = { all, scale: least, across: 1, show: all, lines };
-      if (fits(layout, titled)) return layout;
-    }
-    // Too many. What's done makes room first, then what can wait.
-    const order = [...state.rows].sort((a, b) => isDone(a) - isDone(b)).map(keyOf);
-    for (let n = all.length; n > 0; n--) for (const across of [1, 2, 3]) if (across === 1 || frame.cols >= across * 4) for (const lines of [4, 3, 2]) {
-      const layout = { all, scale: least, across, show: order.slice(0, n), lines };
-      if (fits(layout, "any")) return layout;
-    }
-    return { all, scale: least, across: 1, show: order.slice(0, 1), poor: true };
-  }
-  /** Whether titles can be read: "whole", or "uncut" when a very long word may go on on the next line, or "any". */
-  const good = (titles, how) => titles.every((t) => (how === "any" ? t.clientWidth > parseFloat(getComputedStyle(t).fontSize) * 4 || !broken(t) : !cut(t) && (how === "uncut" || !broken(t))));
-  /** Whether there's a third line, which isn't shown. Less than that is only a tall font. */
-  const cut = (e) => e.scrollHeight - e.clientHeight > parseFloat(getComputedStyle(e).fontSize) / 2;
-  /** Whether a word had to be cut in two. */
-  const ruler = document.createElement("canvas").getContext("2d");
-  function broken(e) {
-    const s = getComputedStyle(e);
-    ruler.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
-    return e.textContent.split(/\s+/).some((word) => ruler.measureText(word).width > e.clientWidth + 1);
+    for (const shorter of [() => { if (line) title.textContent = must().length ? "All done!" : "All clear"; }, () => { count.textContent = open ? `+${open}` : ""; }, () => { title.textContent = ""; }]) if (!m.low && (over(head) || over(title))) shorter();
   }
 
-  // ---- The tile on a day without chores
-  const anyone = () => make("span", "any", drawing(ANYONE));
-  const faceOf = (id) => face(id) ?? anyone();
-  const total = (day) => day.chores.length + (day.more ?? 0);
-  const chores = (n) => `${n} ${n === 1 ? "chore" : "chores"}`;
-  /** Whether there's only room for a line or a few, but wide enough for them. */
-  const strip = low && frame.cols >= 6;
+  // ---- The tile on a day without chores: all of it is for what's coming, with nothing to tick
   function paintSoon() {
-    const soon = comingUp(state), first = soon[0];
-    const days = soon.map((d) => ({ ...d, groups: byPerson(d.chores, faces() ? frame.people() : []) }));
-    const inShort = () => say(make("b", "", "Nothing today"), first && make("p", "", `${chores(total(first))} ${between(state.today, first.day) === 1 ? "tomorrow" : `on ${when(first.day, state.today)}`}`), first && !strip && tally(days[0].groups));
-    if (!first && (small || low && !strip)) return say(make("span", "check", check()), make("p", "", "Nothing today"));
-    if (frame.rows < 3 && !strip || small && !(first && total(first) === 1 && frame.rows > 3)) return inShort();
-    if (!first) return say(make("span", "check", check()), make("b", "", "Nothing to do today"), !strip && make("p", "", "And nothing coming up"));
-    const head = make("button", "head"), body = make("div", "soon");
-    head.type = "button";
-    root.replaceChildren(head, body);
-    const long = (line) => line.scrollWidth > line.clientWidth + 1, trim = () => { for (const line of body.querySelectorAll("h3")) if (long(line)) line.querySelector("small")?.remove(); };
-    const whole = (layout) => { drawSoon(head, body, days, layout); trim(); return good([...body.querySelectorAll(".title")], "uncut") && ![...body.querySelectorAll("h3")].some(long); };
-    const seen = ({ room = Infinity }) => Math.min(room, total(first));
-    const layout = forText((usual) => fitSoon(head, body, days, usual), (found, usual) => (usual ? (found.kind === usual.kind || !["count", "single"].some((k) => k === found.kind || k === usual.kind)) && enoughOf(seen(found), seen(usual)) && (whole(found) || !whole(usual)) : whole(found)));
-    if (!layout) { root.className = strip ? "tile low" : "tile"; return inShort(); }
-    drawSoon(head, body, days, layout);
-    trim();
-  }
-  function drawItem(chore, day, withFace) {
-    const note = until(chore.last, day.day);
-    return make("div", "item", withFace && faceOf(chore.turn), make("span", "text", make("span", "title", chore.title), note && make("span", "note", note)));
-  }
-  const rest = (n) => n > 0 && make("div", "item rest", `and ${n} more`);
-  /** What's in one day. `room` is how many rows there are for each person, or how many chores there are in all. */
-  const inside = {
-    /** A column for each person, the same ones for every day. */
-    people(day, { room }, everyone) {
-      return everyone.map((who) => {
-        const { shown, more } = shorten(day.groups.find((g) => g.who === who)?.chores ?? [], room);
-        return make("div", "", shown.length > 0 && make("div", "who", faceOf(who), make("span", "", nameOf(who) ?? "Anyone")), ...shown.map((c) => drawItem(c, day)), rest(more));
-      });
-    },
-    /** A row for each chore, in one or more columns. */
-    list(day, { room, across, aside }) {
-      const some = new Set(fairly(day.groups).slice(0, room));
-      const items = day.groups.flatMap((g) => g.chores).filter((c) => some.has(c)).map((c) => drawItem(c, day, faces()));
-      if (total(day) > items.length && aside !== "inline") items.push(rest(total(day) - items.length));
-      const tall = Math.ceil(items.length / across);
-      return Array.from({ length: across }, (_, i) => make("div", "", ...items.slice(i * tall, (i + 1) * tall)));
-    },
-    /** A row for each person, with everything they do in it. */
-    joined: (day, { loose }) => [make("div", "", ...day.groups.map((g) => make("div", "item", faces() && faceOf(g.who), make("span", "text", make("span", "title", ...g.chores.map((c) => c.title + (c.last ? ` (${until(c.last, day.day)})` : "")).flatMap((text, i, all) => [make("span", loose ? "" : "part", text + (i < all.length - 1 ? "," : "")), " "]))))))],
-    /** Only how much there is for each person. */
-    count: (day, { across }) => {
-      const items = day.groups.map((g) => make("div", "item", faceOf(g.who), make("span", "text", make("span", "title", chores(g.chores.length)))));
-      return across > 1 ? items : [make("div", "", ...items)];
-    },
-  };
-  /** `aside` is where the headings go: above the chores, or next to them ("side"), or on one line above them ("inline"). */
-  function drawSoon(head, body, days, { kind, scale, count = 1, across = 1, aside = "", room = Infinity, lines = 2, air = 0, loose = false, beside = false, letters: by = letters }) {
-    const [first] = days, shown = days.slice(0, count);
-    const name = (day) => [heading(day.day, state.today), total(day) > 1 && make("small", "", chores(total(day)))];
-    const aim = aside && count === 1 && kind !== "single";
-    root.className = ["tile", strip && "low", frame.rows < 4 && "snug", aside].filter(Boolean).join(" ");
-    head.replaceChildren(make("b", "", "Nothing to do today"), ...(aim ? [make("span", "aim", ...name(first))] : []));
-    // On one line with the headings it takes no room from the chores.
-    if (kind === "list" && aside === "inline" && total(first) > room) head.append(make("span", "rest", `and ${total(first) - room} more`));
-    const words = head.firstChild;
-    // On a phone the heading is as small as it can be.
-    const heads = by < 1 && touch() ? Math.max(by, Math.min(1, 13 / (frame.cell * 0.3))) : by;
-    size(1, heads);
-    if (small) words.style.whiteSpace = "normal"; // a narrow and tall one has room for two lines
-    const tight = () => words.scrollWidth > words.clientWidth + 1 || head.scrollWidth > head.clientWidth + 1;
-    for (const text of ["Nothing today", "All clear"]) if (tight()) words.textContent = text;
-    if (aim && tight()) head.querySelector("small")?.remove();
-    body.style.fontSize = `${(scale * by) / heads}em`;
-    body.style.gridTemplateColumns = beside ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)";
-    body.style.setProperty("--lines", lines);
-    body.style.setProperty("--note", `${0.72 / scale}em`); // small text next to large letters, but never smaller than elsewhere
-    body.style.setProperty("--air", `${air}em`);
-    if (kind === "single") {
-      const [chore] = first.chores, by = faces() && (nameOf(chore.turn) ?? "Anyone's"), note = until(chore.last, first.day);
-      body.replaceChildren(make("div", across ? "single" : "single tall", faces() && faceOf(chore.turn),
-        make("div", "text", make("b", "what", heading(first.day, state.today)), make("span", "title", chore.title), (by || note) && make("span", "what", [by, note].filter(Boolean).join(", ")))));
-      return;
+    const soon = comingUp(state), first = soon[0], total = (day) => day.chores.length + (day.more ?? 0);
+    if (!first && (small || (low && frame.cols < 6))) return say(make("span", "check", check()), make("p", "", "Nothing today"));
+    if (!first) return say(make("span", "check", check()), make("b", "", "Nothing to do today"), !low && make("p", "", "And nothing coming up"));
+    const inShort = () => say(make("b", "", "Nothing today"), make("p", "", `${chores(total(first))} ${between(state.today, first.day) === 1 ? "tomorrow" : `on ${when(first.day, state.today)}`}`), !low && faces() && tally(byPerson(first.chores, frame.people())));
+    if (frame.cols < 3 && !(total(first) === 1 && frame.rows > 3) || frame.rows < 3 && frame.cols < 6) return inShort();
+    const list = soonBlocks(), few = largest(list.total);
+    for (let tight = 0; tight < 6; tight++) {
+      const look = (step, zoom = 1) => {
+        const m = measure(frame, root, zoom), share = 1 - tight * 0.02, aside = low ? 6.4 * m.em : 0;
+        const found = arrange({ ...list, columns: frame.cols > 7 && list.total > 3 ? 2 : 1 }, { width: (m.width - aside) * share, height: (low ? m.height : m.body) * share, letters: m.letters(step), least: 0 });
+        return found && { ...found, m };
+      };
+      const usual = grow(look, few), fit = zoomed(text, usual, (zoom) => look(usual.step, zoom));
+      if (!fit) return inShort();
+      root.className = `tile soon${low ? " low" : ""}`;
+      for (const [name, value] of Object.entries(fit.m.vars)) root.style.setProperty(name, value);
+      const title = make("b", "title", "Nothing to do today"), head = make("button", "head", title), body = columnsOf(fit, drawBlock);
+      root.replaceChildren(make("div", "part aside", head, body));
+      for (const shorter of ["Nothing today", "All clear"]) if (over(title)) title.textContent = shorter;
+      if (!over(body)) return;
     }
-    const everyone = byPerson(shown.flatMap((d) => d.chores), faces() ? frame.people() : []).map((g) => g.who);
-    body.replaceChildren(...shown.map((day) => {
-      const parts = inside[kind](day, { room, across, loose, aside }, everyone), cols = make("div", "cols", ...parts);
-      cols.style.gridTemplateColumns = `repeat(${parts.length}, minmax(0, 1fr))`;
-      return make("section", "due", !aim && make("h3", "", ...name(day)), cols);
-    }));
-  }
-  /** The way to show it that reads best from across a room: the largest letters, and both days when that hardly makes them smaller. */
-  function fitSoon(head, body, days, usual) {
-    const least = leastScale(), [first, second] = days, n = total(first);
-    const titles = () => [...body.querySelectorAll(".title")];
-    const fits = (layout, titled = "whole") => {
-      drawSoon(head, body, days, layout);
-      return body.scrollHeight <= body.clientHeight + 1 && body.scrollWidth <= body.clientWidth + 1 && head.scrollHeight <= head.clientHeight + 1 && head.scrollWidth <= head.clientWidth + 1
-        && [...body.querySelectorAll(".who span:last-child")].every((e) => e.scrollWidth <= e.clientWidth + 1)
-        && good(titles(), titled);
-    };
-    const oneLine = () => titles().every((t) => t.clientHeight < parseFloat(getComputedStyle(t).fontSize) * 2);
-    /** Every title whole, on one line unless two lines make the letters a good deal larger. */
-    const largest = (layout, most) => {
-      let big = null;
-      for (const scale of scales(most)) {
-        if (big && scale < big.scale * 0.8) break;
-        if (!fits({ ...layout, scale })) continue;
-        if (oneLine()) return { ...layout, scale };
-        big ??= { ...layout, scale };
-      }
-      return big;
-    };
-    const wide = frame.cols >= 8, flat = strip || (frame.cols >= 10 && frame.rows <= 5), grouped = wide && first.groups.length > 1 && !first.more;
-    const asides = usual ? [usual.aside ?? ""] : strip ? ["side", "inline"] : flat ? ["", "side"] : [""];
-    const best = (count) => {
-      const layouts = [];
-      if (count === 1 && n === 1) for (const aside of strip ? ["side"] : [""]) layouts.push({ kind: "single", across: 1, aside }, { kind: "single", across: 0, aside });
-      else if (count === 2) layouts.push(!strip && { kind: "list" }, wide && { kind: "list", beside: true, aside: strip ? "side" : "" }, grouped && n > 2 && !strip && { kind: "people" });
-      else for (const aside of asides) {
-        if (grouped && n > 2) layouts.push({ kind: "people", aside });
-        for (const across of [1, 2, 3, 4]) if (across === 1 || (n >= across && frame.cols >= across * 3)) layouts.push({ kind: "list", across, aside });
-      }
-      const worth = (l) => l.scale * (l.kind === "people" && frame.cols > frame.rows && !strip ? 1.3 : 1);
-      // A single chore stays one, and with the larger headings next to the chores it stays the same number of days.
-      const like = (l) => !usual || ((l.aside ?? "") === asides[0] && (usual.kind === "single" ? l.kind === "single" && l.across === usual.across : !asides[0] || count === (usual.count ?? 1)));
-      return layouts.filter((l) => l && like(l)).map((l) => largest({ ...l, count }, l.kind === "single" ? 4 : 2.4)).filter(Boolean).sort((a, b) => worth(b) - worth(a) || (strip ? b.across - a.across : 0))[0];
-    };
-    /** When it's too much for that: longer titles, then what each person does one after the other, then only some of it. */
-    const some = () => {
-      const ways = asides.flatMap((aside) => [{ kind: "list", aside, scale: least, lines: 5 }, ...(first.more ? [] : [false, true].map((loose) => largest({ kind: "joined", aside, lines: 6, loose }, 1.3)))]).filter(Boolean);
-      for (const titled of ["whole", "uncut"]) for (const way of ways) if (fits(way, titled)) return way;
-      if (grouped) for (let room = 12; room > 2; room--) for (const aside of asides) if (fits({ kind: "people", aside, scale: least, room }, "any")) return { kind: "people", aside, scale: least, room };
-      const counts = !first.more && first.groups.length > 1;
-      const enough = Math.max(1, counts ? n / 2 : 1); // showing fewer than half says less than how many each person has
-      for (const titled of ["uncut", "any"]) for (let room = Math.min(first.chores.length, 40); room >= enough; room--) for (const aside of asides) for (const across of strip ? [3, 2, 1] : [1]) for (const lines of [4, 3, 2]) {
-        const way = { kind: "list", aside, across, scale: least, room, lines };
-        if (fits(way, titled)) return way;
-      }
-      const only = counts && asides.map((aside) => largest({ kind: "count", aside, across: strip ? 2 : 1 }, 1.8)).filter(Boolean).sort((a, b) => b.scale - a.scale)[0];
-      return only || null;
-    };
-    const one = best(1), two = second && best(2);
-    const layout = two && (!one || two.scale >= Math.min(one.scale * 0.8, strip ? 1.15 : 1.3)) ? two : one ?? some();
-    if (!layout) return null;
-    // What's left over goes between the rows, the same everywhere so people's chores stay next to each other.
-    const air = layout.kind === "single" ? 0 : [0.8, 0.6, 0.45, 0.3, 0.15].find((air) => fits({ ...layout, air }, "any")) ?? 0;
-    return { ...layout, air };
   }
 
   // ---- The page
@@ -1053,7 +1042,7 @@ export function mount(el, frame) {
     if (!e.target.closest(".row") && !e.target.closest(".main")) frame.openFull(state && !state.chores ? { add: true } : undefined);
   };
   // Asking who it was can bring a new font too, right after a tap: then what was there stays where it is.
-  const refit = () => { if (!draft || !full) paint(); };
+  const refit = () => { widths.clear(); if (!draft || !full) paint(); };
   document.fonts.addEventListener("loadingdone", refit);
   // The day changes at the family's midnight. Checked often, because a timer stops while a screen sleeps.
   const clock = setInterval(() => { if (Date.now() >= reloadAt) reload(); }, 5000);
@@ -1105,6 +1094,11 @@ function example() {
       row("a", "Water the plants", kim, { late: 2, last: plus(today, -2) }), row("b", "Dishes", sam),
       row("c", "Feed the cat", ana, { done: true, by: ana }), row("d", "Take out the bins", kim, { done: true, by: sam }),
       row("e", "Vacuum the stairs", null, { waits: true, last: sunday === today ? plus(today, 3) : sunday }),
+    ],
+    coming: [
+      { day: plus(today, 1), chores: [{ title: "Dishes", turn: kim, often: { how: "Every day", turns: [kim, sam] } }, { title: "Feed the cat", turn: ana, often: { how: "Every day" } }, { title: "Change the sheets", turn: ana }] },
+      { day: plus(today, 3), chores: [{ title: "Water the plants", turn: sam }, { title: "Mow the lawn", turn: kim }] },
+      { day: plus(today, 7), chores: [{ title: "Take out the bins", turn: ana }] },
     ],
     week: [
       line("a", "Water the plants", "Every 5 days", [day(3, sam)]), line("b", "Dishes", "Every day", every(kim, sam)), line("c", "Feed the cat", "Every day", every(ana, ana)),

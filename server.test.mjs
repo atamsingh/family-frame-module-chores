@@ -147,7 +147,7 @@ test("repeats that make no sense are refused", () => {
 const once = { kind: "once" }, weekly = { kind: "week", every: 1 };
 const names = (coming) => coming.map((d) => [d.day, d.chores.map((c) => c.title)]);
 
-test("a day without chores says what's in the next two days that have some, and whose turn it is", async () => {
+test("says what's coming, day by day, and whose turn it is", async () => {
   const f = await open();
   await f.add("Bins", once, { start: "2027-01-14", people: ["sam"] });
   await f.add("Dishes", once, { start: "2027-01-13", people: ["kim"] });
@@ -155,13 +155,13 @@ test("a day without chores says what's in the next two days that have some, and 
   await f.add("Windows", once, { start: "2027-01-15" });
   const { rows, coming, next } = await f.state();
   assert.deepEqual(rows, []);
-  assert.deepEqual(names(coming), [["2027-01-13", ["Dishes", "Laundry"]], ["2027-01-14", ["Bins"]]]);
+  assert.deepEqual(names(coming), [["2027-01-13", ["Dishes", "Laundry"]], ["2027-01-14", ["Bins"]], ["2027-01-15", ["Windows"]]]);
   assert.equal(coming[0].chores[0].turn, "kim");
   assert.ok(!("turn" in coming[0].chores[1]), "anyone's");
   assert.equal(next.title, "Dishes"); // what 1.1 of the views shows
 });
 
-test("the first day is there however far away it is, the second only within a week", async () => {
+test("the first day is there however far away it is, the rest only within a week", async () => {
   const f = await open();
   await f.add("Filters", once, { start: "2027-04-01" });
   assert.deepEqual(names((await f.state()).coming), [["2027-04-01", ["Filters"]]]);
@@ -191,18 +191,45 @@ test("what's done early isn't coming any more", async () => {
   assert.deepEqual(names((await f.state()).coming), [["2027-01-15", ["Dishes"]]]);
 });
 
-test("what's coming is only sent to a tile on a day without chores, and stays small", async () => {
+test("what comes nearly every day says so on its first day, and after two days it isn't repeated", async () => {
+  const f = await open();
+  await f.add("Dishes", daily, { people: ["sam", "kim"] });
+  await f.add("Bag", { kind: "weekdays", days: [0, 1, 2, 3, 4], every: 1 }, { people: ["kim"] });
+  await f.add("Plants", { kind: "days", every: 2 }, { start: "2027-01-13" });
+  const { rows, coming } = await f.state();
+  assert.deepEqual(rows.map((r) => r.title), ["Dishes", "Bag"]);
+  // The first two days have everything, for views from before 1.4.
+  assert.deepEqual(names(coming), [["2027-01-13", ["Dishes", "Bag", "Plants"]], ["2027-01-14", ["Dishes", "Bag"]], ["2027-01-15", ["Plants"]], ["2027-01-17", ["Plants"]], ["2027-01-19", ["Plants"]]]);
+  const [dishes, bag, plants] = coming[0].chores;
+  assert.deepEqual(dishes.often, { how: "Every day", turns: [dishes.turn, rows[0].turn] });
+  assert.deepEqual(bag.often, { how: "Monday to Friday" });
+  assert.ok(!plants.often);
+  assert.ok(coming[1].chores.every((c) => c.again && !c.often));
+});
+
+test("one that comes nearly every day but starts later is there on the day it starts", async () => {
+  const f = await open();
+  for (const [title, start] of [["Bins", "2027-01-13"], ["Lawn", "2027-01-14"]]) await f.add(title, once, { start });
+  await f.add("Dishes", daily, { start: "2027-01-16" });
+  const { coming } = await f.state();
+  assert.deepEqual(names(coming).slice(2), [["2027-01-16", ["Dishes"]]]);
+  assert.equal(coming[2].chores[0].often.how, "Every day");
+});
+
+test("what's coming is for the tile, also on a day with chores, and stays small", async () => {
   const f = await open();
   assert.deepEqual((await f.state()).coming, []);
   for (let i = 0; i < SOON + 5; i++) await f.add(`Chore ${i}`, once, { start: "2027-01-13" });
   await f.add("Later", once, { start: "2027-01-14" });
+  await f.add("Later still", once, { start: "2027-01-15" });
   const { coming } = await f.state();
-  assert.equal(coming.length, 1);
-  assert.equal(coming[0].chores.length, SOON);
+  assert.deepEqual(coming.map((d) => d.chores.length), [SOON, 1]);
   assert.equal(coming[0].more, 5);
   assert.ok(!("coming" in (await f.page())));
   await f.add("Dishes", daily);
-  assert.ok(!("coming" in (await f.state())));
+  const busy = await f.state();
+  assert.equal(busy.rows.length, 1);
+  assert.equal(busy.coming[0].chores.length, SOON);
 });
 
 test("a late chore says how late it is, and gives way when the next one is due", async () => {

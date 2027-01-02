@@ -184,24 +184,36 @@ export function todays(chores, ticksOf, today) {
   return rows.sort((a, b) => group(a) - group(b) || b.late - a.late);
 }
 
-/** The next days with something to do, two at most, for a day without chores: the first one however far away it is, and the
- *  one after it when that's within a week. What takes several days is there on its first. No more chores than fit a tile. */
+/** A chore that comes nearly every day, which would fill every day of what's coming. */
+const often = ({ kind, every, days }) => every === 1 && (kind === "days" || (kind === "weekdays" && days.length > 3));
+
+/** The coming days with something to do: the first one however far away it is, and after that the rest of the week. What takes
+ *  several days is there on its first. No more chores than fit a tile.
+ *
+ *  The first two days have everything, because that's what views from before 1.4 show. A chore that comes nearly every day is
+ *  on the first of its days with `often`: how often, and who takes turns. After those two days it's left out. */
 export function comingUp(chores, ticksOf, today) {
   const byDay = new Map();
   for (const chore of chores) {
-    const ticks = ticksOf(chore.id), { at } = rounds(chore.repeat, toDay(chore.start));
-    // Two of each chore are enough to find the first two days.
-    for (let round = nextUp(chore, ticks, today), n = 0; round && n < 2; round = at(round.n + 1)) {
+    const ticks = ticksOf(chore.id), { at } = rounds(chore.repeat, toDay(chore.start)), daily = often(chore.repeat), turns = [];
+    let first = null;
+    for (let round = nextUp(chore, ticks, today), n = 0; round && (!n || round.from <= today + AHEAD); round = at(round.n + 1)) {
       if (round.from <= today || tickOf(round, ticks)) continue;
       n++;
       const turn = turnOf(chore, round.n), waits = round.last > round.from;
+      if (daily && turn && !turns.includes(turn)) turns.push(turn);
+      const entry = { title: chore.title, ...(turn && { turn }), ...(waits && { last: toText(round.last) }) };
+      if (daily) first ? (entry.again = true) : (first = entry);
       if (!byDay.has(round.from)) byDay.set(round.from, []);
-      byDay.get(round.from).push({ title: chore.title, ...(turn && { turn }), ...(waits && { last: toText(round.last) }) });
+      byDay.get(round.from).push(entry);
     }
+    if (daily && first) first.often = { how: inWords(chore.repeat), ...(turns.length > 1 && { turns }) };
   }
-  const days = [...byDay].sort(([a], [b]) => a - b).slice(0, 2).filter(([day], i) => !i || day <= today + AHEAD);
+  const days = [...byDay].sort(([a], [b]) => a - b).filter(([day], i) => !i || day <= today + AHEAD);
   let room = SOON;
-  return days.flatMap(([day, all]) => {
+  return days.flatMap(([day, there], i) => {
+    if (i === 2) room = SOON;
+    const all = i < 2 ? there : there.filter((c) => !c.again);
     const list = all.sort((a, b) => !!a.last - !!b.last).slice(0, room);
     room -= list.length;
     return list.length ? [{ day: toText(day), chores: list, ...(all.length > list.length && { more: all.length - list.length }) }] : [];
@@ -389,8 +401,8 @@ export default async function start(rails, now = () => Date.now()) {
         today: toText(today), reload, chores: chores.length, rows,
         next: coming ? { title: coming.c.title, day: toText(coming.round.from), turn: turnOf(coming.c, coming.round.n) } : null,
       };
-      // Only the tile shows these, and only on a day with nothing on it. Version 1.1 of the views uses `next` instead.
-      if (!url.searchParams.has("page")) return rows.length ? state : { ...state, coming: comingUp(chores, ticksOf, today) };
+      // Only the tile shows these. Views from before 1.4 do on a day with nothing on it, and version 1.1 uses `next` instead.
+      if (!url.searchParams.has("page")) return { ...state, coming: comingUp(chores, ticksOf, today) };
 
       const all35 = url.searchParams.get("page") === "all";
       const log = ticks.filter((t) => toDay(t.on) >= today - (all35 ? KEEP : 6)).sort((a, b) => (a.at < b.at ? 1 : -1));
